@@ -22,6 +22,10 @@ ENDPOINT="$SVC_DIR/endpoint.json"
 HEARTBEAT="$SVC_DIR/heartbeat.json"
 SVC_LOG="${OPENLIST_TESLA_LOG:-/var/log/appstore-svc-${APP_ID}.log}"
 LOG_MAX_BYTES=4194304
+HELPER="$APP_DIR/backend/helper.sh"
+BRIDGE_BIN="$SVC_DIR/openlist"
+BRIDGE_PORT="${OPENLIST_TESLA_BRIDGE_PORT:-5245}"
+BRIDGE_PID_FILE="$SVC_DIR/bridge.pid"
 
 mkdir -p "$SVC_DIR" "$DATA_DIR" "$OL_DATA"
 chmod 700 "$DATA_DIR" 2>/dev/null || true
@@ -63,6 +67,42 @@ install_binary() {
 }
 
 child_alive() { [ -n "$CHILD" ] && kill -0 "$CHILD" 2>/dev/null; }
+
+# --- host-command bridge for the manager WebApp -----------------------------
+# PlaidBox provides its own Host Bridge (:49509); only run ours when PlaidBox is
+# absent, so a standalone install.sh deployment still has a working manager UI.
+BRIDGE=""
+bridge_alive() { [ -n "$BRIDGE" ] && kill -0 "$BRIDGE" 2>/dev/null; }
+
+plaidbox_present() {
+    [ -S /run/appstore/bin/appstore-daemon ] || [ -x /run/appstore/bin/appstore-daemon ] \
+        || pgrep -x appstore-daemon >/dev/null 2>&1
+}
+
+start_bridge() {
+    if [ "${OPENLIST_TESLA_BRIDGE:-auto}" = "off" ] || plaidbox_present; then
+        return 0
+    fi
+    bridge_alive && return 0
+    [ -x "$BRIDGE_BIN" ] || return 0
+    [ -f "$HELPER" ] || return 0
+    local theme="${OPENLIST_TESLA_THEME:-auto}"
+    (
+        export OPENLIST_TESLA_NETNS="${OPENLIST_TESLA_NETNS:-auto}"
+        exec "$BRIDGE_BIN" tesla-bridge --port "$BRIDGE_PORT" --helper "$HELPER" --theme "$theme" </dev/null 2>&1
+    ) &
+    BRIDGE=$!
+    echo "$BRIDGE" > "$BRIDGE_PID_FILE"
+    log "manager bridge started on 127.0.0.1:${BRIDGE_PORT} (pid $BRIDGE)"
+}
+
+stop_bridge() {
+    if bridge_alive; then
+        kill -TERM "$BRIDGE" 2>/dev/null || true
+    fi
+    BRIDGE=""
+    rm -f "$BRIDGE_PID_FILE"
+}
 
 start_child() {
     load_settings
@@ -120,6 +160,7 @@ write_heartbeat() {
 cleanup() {
     trap - TERM INT EXIT
     stop_child
+    stop_bridge
     rm -f "$HEARTBEAT" "$CMD_FILE" "$ENDPOINT" "$CHILD_PID_FILE"
     log "service stopped"
     exit 0
@@ -129,6 +170,7 @@ trap cleanup TERM INT EXIT
 log "companion service started (pid=$$ uid=$(id -u))"
 rm -f "$CMD_FILE"
 start_child || true
+start_bridge || true
 write_heartbeat
 
 TICK=0
@@ -174,6 +216,10 @@ while true; do
 
     TICK=$((TICK + 1))
     if [ $((TICK % 10)) -eq 0 ]; then
+        if ! bridge_alive; then
+            BRIDGE=""
+            start_bridge || true
+        fi
         write_heartbeat
     fi
     if [ $((TICK % 240)) -eq 0 ]; then

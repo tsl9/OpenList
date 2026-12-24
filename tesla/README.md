@@ -10,10 +10,12 @@
 
 | 部分 | 位置 | 说明 |
 | --- | --- | --- |
-| 后台服务 | `app/openlist.server/service/run` | PlaidBox 伴生服务。守护 OpenList 进程，崩溃自动拉起，写心跳和服务发现文件 |
+| 一键安装 | `install.sh` | 自包含安装脚本：下载、叠加 WebApp 目录（应用栏加图标）、启动服务、重启 QtCar；可卸载还原。不依赖 PlaidBox、不需要固件偏移量 |
+| 后台服务 | `app/openlist.server/service/run` | 伴生服务。守护 OpenList 进程，崩溃自动拉起，写心跳和服务发现文件；非 PlaidBox 环境下顺带拉起管理面板桥接 |
 | 精简版 OpenList | `go build -tags tesla` | 见下方「精简了什么」 |
-| 管理面板 | `app/openlist.server/http/index.html` | 底栏图标打开的 WebApp：启停 / 重启、改端口、添加 / 编辑 / 启停 / 删除存储、一键挂载 U 盘、从 U 盘导入存储配置、浏览文件、看日志 |
-| 特权脚本 | `app/openlist.server/backend/helper.sh` | 管理面板通过 PlaidBox Host Bridge 调用；同时接入顶栏「快捷开关」 |
+| 管理面板 | `app/openlist.server/http/index.html` | 应用栏图标打开的 WebApp：启停 / 重启、改端口、添加 / 编辑 / 启停 / 删除存储、一键挂载 U 盘、从 U 盘导入存储配置、浏览文件、看日志 |
+| 管理桥接 | `openlist tesla-bridge`（`cmd/tesla_bridge.go`） | 独立安装时给管理面板提供 `execHost` 的轻量 HTTP 桥接（只允许调用 `helper.sh` 子命令，仅车机本机可达）；装了 PlaidBox 则改用其桥接 |
+| 特权脚本 | `app/openlist.server/backend/helper.sh` | 管理面板经桥接调用；同时接入 PlaidBox 顶栏「快捷开关」 |
 
 ### 精简了什么（相对官方 OpenList）
 
@@ -94,28 +96,51 @@ tesla/build.sh
 
 也可以在 GitHub Actions 里手动运行 **Tesla package** 工作流，或推送 `tesla-v*` 标签自动发版。
 
-## 安装到车机
+## 安装到车机（一条命令）
 
-手机扫码：PlaidBox 商店「源库 → 开启 120 秒手机扫码投送」，上传 tpkg，安装时授权 **L4**。
-
-或者用 SSH：
+在**已 root、处于 P 挡**的车机上执行（脚本只用可逆的内存 bind mount，不写只读根分区）：
 
 ```bash
-scp -O tesla/out/openlist.server-1.0.0.tpkg.tar.gz root@<车机IP>:/tmp/
+curl -fsSL https://raw.githubusercontent.com/tsl9/OpenList/main/tesla/install.sh | bash
+```
+
+它会：下载安装包 → 解包到持久分区 `/opt/games` → 把 OpenList 叠加进原厂 WebApp 目录（应用栏多出
+一个 **OpenList** 图标）→ 启动后台服务 → 在 P 挡重启一次 QtCar 让图标出现。装好后点图标即进管理面板。
+
+> **不需要固件偏移量。** 应用栏图标是通过 web-apps 目录注册的，不是像 allplay-tesla 那样在内存里
+> patch QtCar（那只有原生 Qt 插件才需要偏移量）。所以这条命令对 AMD（infoz）和 Intel（ice）车型、各固件版本通用，
+> 也**不要求车上预装 PlaidBox**——管理面板的控制由随服务启动的内置轻量桥接（`openlist tesla-bridge`，默认 `127.0.0.1:5245`）提供；
+> 若车上已装 PlaidBox，则自动改用 PlaidBox 的桥接。
+
+常用参数：
+
+| 参数 | 说明 |
+| --- | --- |
+| `--pkg 文件` | 用本地 `.tpkg.tar.gz` 安装（SSH 侧载、离线场景），不走下载 |
+| `--url 地址` | 自定义下载源 |
+| `--port N` | 指定服务端口（默认 5244） |
+| `--no-reload` | 不重启 QtCar（下次车机重启后图标才出现） |
+| `--uninstall` | 卸载叠加层与服务，恢复原厂（保留已配置的存储和数据） |
+| `--purge` | 配合 `--uninstall`，连同数据一起删除 |
+
+**重启车机后**：bind mount 和服务会消失（存储和设置在持久分区里保留），再执行一次同样的命令即可在几秒内恢复。
+这与 allplay-tesla 的模型一致。彻底卸载：
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/tsl9/OpenList/main/tesla/install.sh | bash -s -- --uninstall
+```
+
+### SSH 侧载（开发迭代）
+
+```bash
+scp -O tesla/out/openlist.server-1.0.0.tpkg.tar.gz tesla/install.sh root@<车机IP>:/tmp/
 ```
 
 ```bash
-ssh root@<车机IP> '/bin/bash /opt/games/usr/appstore/bin/appstore-ctl.sh install-archive /tmp/openlist.server-1.0.0.tpkg.tar.gz L4'
+ssh root@<车机IP> 'bash /tmp/install.sh --pkg /tmp/openlist.server-1.0.0.tpkg.tar.gz'
 ```
 
-```bash
-ssh root@<车机IP> '/bin/bash /opt/games/usr/appstore/bin/appstore-ctl.sh reload-ui'
-```
-
-最后一步在 P 挡执行，用来刷新底栏图标。装好后服务自动启动，以后随 PlaidBox 开机自启；
-在管理面板点「停止」或在顶栏开关里关掉后，重启也不会再启动。
-
-排错日志：`/var/log/appstore-svc-openlist.server.log`（管理面板「日志」页同样内容）。
+排错日志：`/var/log/openlist-tesla.log`（管理面板“日志”页同样内容）。
 
 ## 在电脑上调试
 

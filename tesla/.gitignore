@@ -5,6 +5,5 @@
 /app/openlist.server/bin/
 /app/openlist.server/VERSION
 /app/openlist.server/store_icon.png
-/app/openlist.server/http/appstore-bridge.js
 # the repository-wide .gitignore hides *.json
 !*.json
