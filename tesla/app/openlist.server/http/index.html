@@ -115,11 +115,34 @@
   #logBox { background: var(--bg); border: 1px solid var(--line); border-radius: 14px; padding: 14px; height: calc(100vh - 230px); min-height: 260px; overflow: auto; font-size: 14px; line-height: 1.45; user-select: text; }
   .code { background: var(--bg); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; font-size: 15px; overflow-x: auto; white-space: pre; user-select: text; }
 
-  /* overlay with the full OpenList web UI */
-  #web { position: fixed; inset: 0; background: var(--bg); display: none; flex-direction: column; z-index: 20; }
-  #web.on { display: flex; }
-  #web header { display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--line); }
-  #web iframe { flex: 1; border: 0; background: #fff; }
+  /* full-screen sheet: storage editor */
+  #sheet { position: fixed; inset: 0; background: var(--bg); display: none; flex-direction: column; z-index: 20; }
+  #sheet.on { display: flex; }
+  #sheet header { display: flex; align-items: center; gap: 12px; padding: 12px 18px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  #sheet header b { font-size: 20px; }
+  #sheetBody { flex: 1; overflow-y: auto; padding: 22px 30px 40px; }
+  #sheetBody > div { max-width: 900px; margin: 0 auto; }
+  .pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
+  .pick button { min-height: 84px; border-radius: 16px; border: 1px solid var(--line); background: var(--panel); text-align: left; padding: 12px 18px; }
+  .pick button b { display: block; font-size: 19px; }
+  .pick button span { color: var(--muted); font-size: 14px; }
+  .field { margin-bottom: 18px; }
+  .field label { display: block; margin-bottom: 6px; font-weight: 600; }
+  .field label i { color: var(--bad); font-style: normal; }
+  .field label small { color: var(--muted); font-weight: 400; margin-left: 8px; }
+  .field input, .field select, .field textarea { width: 100%; }
+  .field .help { color: var(--muted); font-size: 14px; margin-top: 4px; }
+  select, textarea { min-height: 56px; border-radius: 14px; border: 1px solid var(--line); background: var(--bg); color: var(--text); padding: 0 16px; font: inherit; outline: none; }
+  textarea { padding: 12px 16px; min-height: 110px; user-select: text; }
+  details { margin-bottom: 18px; }
+  summary { min-height: 56px; display: flex; align-items: center; color: var(--accent); font-weight: 600; cursor: pointer; }
+  .crumbs { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 14px; }
+  .crumbs button { min-height: 44px; border: 0; border-radius: 10px; background: var(--panel-2); padding: 0 14px; font-size: 16px; }
+  .file { display: flex; align-items: center; gap: 14px; min-height: 60px; padding: 8px 0; border-top: 1px solid var(--line); }
+  .file:first-child { border-top: 0; }
+  .file.dir { font-weight: 600; }
+  .file svg { width: 26px; height: 26px; flex: none; color: var(--muted); }
+  .file.dir svg { color: var(--accent); }
 
   /* dialog + toast */
   #mask { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: none; place-items: center; z-index: 40; }
@@ -150,6 +173,7 @@
   </div>
   <button class="tab on" data-tab="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg><span>概览</span></button>
   <button class="tab" data-tab="storage"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.300 8-3V6"/><path d="M4 12v6c0 1.700 3.600 3 8 3s8-1.300 8-3v-6"/></svg><span>存储</span></button>
+  <button class="tab" data-tab="files"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>文件</span></button>
   <button class="tab" data-tab="api"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 7l-5 5 5 5"/><path d="M16 7l5 5-5 5"/><path d="M14 4l-4 16"/></svg><span>接入</span></button>
   <button class="tab" data-tab="logs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h7M9 8h3"/></svg><span>日志</span></button>
   <div class="foot" id="navFoot"></div>
@@ -168,7 +192,6 @@
           <div class="muted" id="stateSub">&nbsp;</div>
         </div>
         <div class="row">
-          <button class="btn primary" id="btnOpen" disabled>打开 OpenList</button>
           <button class="btn" id="btnRestart" disabled>重启</button>
           <button class="btn" id="btnPower" disabled>启动</button>
         </div>
@@ -206,7 +229,8 @@
     <div class="row" style="margin-bottom: 18px">
       <h1 class="grow" style="margin: 0">存储</h1>
       <button class="btn sm" id="btnStRefresh">刷新</button>
-      <button class="btn sm primary" id="btnStManage">在 OpenList 中管理</button>
+      <button class="btn sm" id="btnStImport">从 U 盘导入</button>
+      <button class="btn sm primary" id="btnStAdd">添加存储</button>
     </div>
     <div class="card">
       <h2>已挂载的存储</h2>
@@ -214,8 +238,17 @@
     </div>
     <div class="card">
       <h2>U 盘 / 外接存储</h2>
-      <p class="muted small" style="margin: -6px 0 10px">把插在车上的 U 盘一键挂载为 OpenList 的本地存储。网盘类存储请在 OpenList 管理页中添加。</p>
+      <p class="muted small" style="margin: -6px 0 10px">把插在车上的 U 盘一键挂载为本地存储。</p>
       <div id="usbList"><div class="empty">正在检测…</div></div>
+    </div>
+  </section>
+
+  <!-- ============================== 文件 ============================== -->
+  <section id="tab-files">
+    <h1>文件</h1>
+    <div class="card">
+      <div class="crumbs" id="crumbs"></div>
+      <div id="fileList"><div class="empty">正在加载…</div></div>
     </div>
   </section>
 
@@ -247,14 +280,14 @@
   </section>
 </main>
 
-<!-- full OpenList web UI -->
-<div id="web">
+<!-- storage editor -->
+<div id="sheet">
   <header>
-    <button class="btn sm" id="btnWebBack">← 返回管理面板</button>
-    <button class="btn sm" id="btnWebReload">刷新</button>
-    <span class="muted small grow mono" id="webUrl"></span>
+    <button class="btn sm" id="sheetBack">← 返回</button>
+    <b class="grow" id="sheetTitle"></b>
+    <button class="btn sm primary" id="sheetSave" hidden>保存</button>
   </header>
-  <iframe id="webFrame" title="OpenList" allow="fullscreen; autoplay; clipboard-write" allowfullscreen></iframe>
+  <div id="sheetBody"><div id="sheetContent"></div></div>
 </div>
 
 <div id="mask"><div class="dialog">
@@ -382,7 +415,6 @@
     $('stateSub').textContent = sub;
 
     var up = s.running && s.http_ok;
-    $('btnOpen').disabled = !up;
     $('btnRestart').disabled = !s.supervisor || busy;
     var power = $('btnPower');
     power.disabled = busy;
@@ -460,26 +492,22 @@
     if (state.status && p === state.status.port) { state.portDirty = false; toast('端口未变化'); return; }
     if (await run('set-port ' + p)) { state.portDirty = false; markBusy(6000); }
   };
-  // --------------------------------------------------------------- web UI --
-  function openWeb(path) {
-    var s = state.status;
-    if (!s || !s.running) { toast('服务未运行'); return; }
-    var url = s.base_url + (path || '/');
-    $('webUrl').textContent = url;
-    $('webFrame').src = url;
-    $('web').classList.add('on');
-  }
-  $('btnOpen').onclick = function () { openWeb('/'); };
-  $('btnStManage').onclick = function () { openWeb('/@manage/storages'); };
-  $('btnWebBack').onclick = function () {
-    $('web').classList.remove('on');
-    $('webFrame').src = 'about:blank';
-    if (state.tab === 'storage') loadStorages();
-  };
-  $('btnWebReload').onclick = function () { var f = $('webFrame'); var u = f.src; f.src = 'about:blank'; setTimeout(function () { f.src = u; }, 60); };
-
   // -------------------------------------------------------------- storage --
-  var STATUS_TEXT = { work: '正常', disabled: '已停用' };
+  var DRIVER_ZH = {
+    'Local': '本地目录 / U 盘', 'BaiduNetdisk': '百度网盘', 'AliyundriveOpen': '阿里云盘 Open',
+    '115 Cloud': '115 网盘', '115 Open': '115 Open', '123Pan': '123 云盘', '123 Open': '123 云盘 Open',
+    '139Yun': '移动云盘', '189Cloud': '天翼云盘', '189CloudPC': '天翼云盘 PC', 'Quark': '夸克网盘',
+    'UC': 'UC 网盘', 'QuarkOpen': '夸克 Open', 'Thunder': '迅雷云盘', 'ThunderExpert': '迅雷云盘（高级）', 'WeiYun': '腾讯微云'
+  };
+  var FIELD_ZH = {
+    mount_path: '挂载路径', remark: '备注', order: '排序', root_folder_path: '根目录路径', root_folder_id: '根目录 ID',
+    order_by: '排序字段', order_direction: '排序方向', username: '账号', password: '密码', cache_expiration: '缓存时间（分钟）',
+    web_proxy: 'Web 代理', webdav_policy: 'WebDAV 策略', down_proxy_url: '下载代理 URL', proxy_range: '代理 Range',
+    enable_sign: '启用签名', disable_index: '不参与索引', show_hidden: '显示隐藏文件', thumbnail: '生成缩略图'
+  };
+  var HIDDEN_FIELDS = { webdav_policy: 1, web_proxy: 1, down_proxy_url: 1, disable_proxy_sign: 1, proxy_range: 1, custom_cache_policies: 1, order: 1 };
+  function driverName(n) { return DRIVER_ZH[n] || n; }
+
   async function loadStorages() {
     var box = $('stList');
     try {
@@ -487,17 +515,19 @@
       var list = (data && data.content) || [];
       state.storages = list;
       if (!list.length) {
-        box.innerHTML = '<div class="empty">还没有添加任何存储。<br>点击右上角“在 OpenList 中管理”添加网盘，或在下方挂载 U 盘。</div>';
+        box.innerHTML = '<div class="empty">还没有添加任何存储。<br>点击右上角“添加存储”，或在下方挂载 U 盘。</div>';
       } else {
         box.innerHTML = list.map(function (st) {
           var okSt = st.status === 'work';
           var cls = st.disabled ? '' : (okSt ? 'ok' : 'bad');
-          var label = st.disabled ? '已停用' : (STATUS_TEXT[st.status] || st.status);
+          var label = st.disabled ? '已停用' : (okSt ? '正常' : '异常');
           return '<div class="item"><div class="grow"><div class="name">' + esc(st.mount_path) + '</div>' +
-            '<div class="small muted">' + esc(st.driver) + (st.remark ? ' · ' + esc(st.remark) : '') + '</div>' +
-            (!st.disabled && !okSt ? '<div class="small" style="color:var(--bad)">' + esc(st.status) + '</div>' : '') +
-            '</div><span class="chip ' + cls + '">' + esc(okSt || st.disabled ? label : '异常') + '</span>' +
-            '<button class="btn sm" data-st="' + st.id + '" data-act="' + (st.disabled ? 'enable' : 'disable') + '">' + (st.disabled ? '启用' : '停用') + '</button></div>';
+            '<div class="small muted">' + esc(driverName(st.driver)) + (st.remark ? ' · ' + esc(st.remark) : '') + '</div>' +
+            (!st.disabled && !okSt ? '<div class="small sel" style="color:var(--bad)">' + esc(st.status) + '</div>' : '') +
+            '</div><span class="chip ' + cls + '">' + label + '</span>' +
+            '<button class="btn sm" data-st="' + st.id + '" data-act="edit">编辑</button>' +
+            '<button class="btn sm" data-st="' + st.id + '" data-act="' + (st.disabled ? 'enable' : 'disable') + '">' + (st.disabled ? '启用' : '停用') + '</button>' +
+            '<button class="btn sm danger" data-st="' + st.id + '" data-act="delete">删除</button></div>';
         }).join('');
       }
     } catch (e) {
@@ -508,10 +538,16 @@
   $('stList').onclick = async function (ev) {
     var b = ev.target.closest('button[data-st]');
     if (!b) return;
+    var id = b.dataset.st, act = b.dataset.act;
+    if (act === 'edit') { editStorage(id); return; }
+    if (act === 'delete') {
+      var ok = await dialog({ title: '删除这个存储？', text: '只是从 OpenList 中移除挂载，不会删除网盘或 U 盘里的文件。', ok: '删除' });
+      if (!ok) return;
+    }
     b.disabled = true;
     try {
-      await api('/api/admin/storage/' + b.dataset.act + '?id=' + b.dataset.st, {});
-      toast(b.dataset.act === 'enable' ? '已启用' : '已停用');
+      await api('/api/admin/storage/' + act + '?id=' + id, {});
+      toast({ enable: '已启用', disable: '已停用', delete: '已删除' }[act]);
     } catch (e) { toast(e.message); }
     loadStorages();
   };
@@ -528,21 +564,24 @@
         var done = mounted[mp];
         return '<div class="item"><div class="grow"><div class="name mono">' + esc(mp) + '</div>' +
           (done ? '<div class="small muted">已挂载为 ' + esc(done) + '</div>' : '') + '</div>' +
-          (done ? '<span class="chip ok">已添加</span>' : '<button class="btn sm primary" data-usb="' + esc(mp) + '">挂载到 OpenList</button>') + '</div>';
+          (done ? '<span class="chip ok">已添加</span>' : '<button class="btn sm primary" data-usb="' + esc(mp) + '">挂载</button>') + '</div>';
       }).join('');
     } catch (e) {
       box.innerHTML = '<div class="empty">' + esc(e.message) + '</div>';
     }
+  }
+  function freeMount(base) {
+    var used = (state.storages || []).map(function (s) { return s.mount_path; });
+    var mount = base, n = 1;
+    while (used.indexOf(mount) >= 0) mount = base + '-' + (++n);
+    return mount;
   }
   $('usbList').onclick = async function (ev) {
     var b = ev.target.closest('button[data-usb]');
     if (!b) return;
     var mp = b.dataset.usb;
     var name = mp.split('/').filter(Boolean).pop() || 'usb';
-    var used = (state.storages || []).map(function (s) { return s.mount_path; });
-    var mount = '/USB', n = 1;
-    if (!/^(usb|media)$/i.test(name)) mount = '/USB-' + name;
-    while (used.indexOf(mount) >= 0) mount = '/USB-' + (++n);
+    var mount = freeMount(/^(usb|media)$/i.test(name) ? '/USB' : '/USB-' + name);
     b.disabled = true;
     try {
       await api('/api/admin/storage/create', {
@@ -554,6 +593,186 @@
     loadStorages();
   };
   $('btnStRefresh').onclick = loadStorages;
+
+  // ---- storage editor (form generated from the driver's own schema) ----
+  var sheet = { save: null };
+  function openSheet(title, html, onSave) {
+    $('sheetTitle').textContent = title;
+    $('sheetContent').innerHTML = html;
+    $('sheetSave').hidden = !onSave;
+    sheet.save = onSave || null;
+    $('sheetBody').scrollTop = 0;
+    $('sheet').classList.add('on');
+  }
+  function closeSheet() { $('sheet').classList.remove('on'); $('sheetContent').innerHTML = ''; }
+  $('sheetBack').onclick = closeSheet;
+  $('sheetSave').onclick = function () { if (sheet.save) sheet.save(); };
+
+  $('btnStAdd').onclick = async function () {
+    try {
+      var names = await api('/api/admin/driver/names');
+      names.sort(function (a, b) { return (a === 'Local' ? -1 : b === 'Local' ? 1 : driverName(a).localeCompare(driverName(b), 'zh')); });
+      openSheet('选择存储类型', '<div class="pick">' + names.map(function (n) {
+        return '<button data-driver="' + esc(n) + '"><b>' + esc(driverName(n)) + '</b><span>' + esc(n) + '</span></button>';
+      }).join('') + '</div>');
+    } catch (e) { toast(e.message); }
+  };
+  $('sheetContent').onclick = function (ev) {
+    var b = ev.target.closest('button[data-driver]');
+    if (b) storageForm(b.dataset.driver, null);
+  };
+  async function editStorage(id) {
+    try {
+      var st = await api('/api/admin/storage/get?id=' + id);
+      storageForm(st.driver, st);
+    } catch (e) { toast(e.message); }
+  }
+  function fieldHtml(f, value, group) {
+    var id = 'f_' + group + '_' + f.name;
+    var label = '<label for="' + id + '">' + esc(FIELD_ZH[f.name] || f.name) + (f.required ? ' <i>*</i>' : '') +
+      (FIELD_ZH[f.name] ? '<small class="mono">' + esc(f.name) + '</small>' : '') + '</label>';
+    var attr = ' id="' + id + '" data-group="' + group + '" data-name="' + esc(f.name) + '" data-type="' + esc(f.type) + '"';
+    var ctl;
+    if (f.type === 'bool') {
+      var on = String(value) === 'true';
+      return '<div class="field row"><div class="grow">' + label + (f.help ? '<div class="help">' + esc(f.help) + '</div>' : '') + '</div>' +
+        '<button type="button" class="sw' + (on ? ' on' : '') + '"' + attr + '></button></div>';
+    } else if (f.type === 'select') {
+      ctl = '<select' + attr + '>' + String(f.options || '').split(',').map(function (o) {
+        return '<option' + (o === String(value) ? ' selected' : '') + '>' + esc(o) + '</option>';
+      }).join('') + '</select>';
+    } else if (f.type === 'text') {
+      ctl = '<textarea class="mono"' + attr + ' spellcheck="false">' + esc(value) + '</textarea>';
+    } else {
+      ctl = '<input class="mono" type="' + (f.type === 'number' ? 'number' : 'text') + '"' + attr +
+        ' value="' + esc(value) + '" autocomplete="off" autocapitalize="off" spellcheck="false">';
+    }
+    return '<div class="field">' + label + ctl + (f.help ? '<div class="help">' + esc(f.help) + '</div>' : '') + '</div>';
+  }
+  async function storageForm(driver, existing) {
+    var info;
+    try { info = await api('/api/admin/driver/info?driver=' + encodeURIComponent(driver)); }
+    catch (e) { toast(e.message); return; }
+    var add = {};
+    if (existing) { try { add = JSON.parse(existing.addition || '{}'); } catch (e) {} }
+    var main = '', adv = '', tail = '';
+    (info.common || []).forEach(function (f) {
+      if (HIDDEN_FIELDS[f.name]) return;
+      var v = existing ? existing[f.name] : (f.name === 'mount_path' ? freeMount('/' + driverName(driver).split(/[ /（]/)[0]) : f.default);
+      var h = fieldHtml(f, v == null ? '' : v, 'c');
+      if (f.name === 'mount_path') main = h + main; else if (f.name === 'remark') tail = h; else adv += h;
+    });
+    (info.additional || []).forEach(function (f) {
+      var v = existing && add[f.name] !== undefined ? add[f.name] : f.default;
+      var h = fieldHtml(f, v == null ? '' : v, 'a');
+      if (f.required) main += h; else adv += h;
+    });
+    var alertBox = info.config && info.config.alert ? '<div class="notice">' + esc(info.config.alert) + '</div>' : '';
+    openSheet((existing ? '编辑 ' : '添加 ') + driverName(driver),
+      alertBox + '<div class="card">' + main + tail + '</div>' +
+      (adv ? '<details><summary>高级选项</summary><div class="card">' + adv + '</div></details>' : ''),
+      async function () {
+        var body = existing ? Object.assign({}, existing) : { driver: driver, order: 0, cache_expiration: info.config && info.config.no_cache ? 0 : 30 };
+        var addition = Object.assign({}, add), missing = '';
+        Array.prototype.forEach.call($('sheetContent').querySelectorAll('[data-name]'), function (el) {
+          var t = el.dataset.type, v;
+          if (t === 'bool') v = el.classList.contains('on');
+          else if (t === 'number') v = el.value === '' ? 0 : Number(el.value);
+          else v = el.value.trim();
+          var required = el.closest('.field').querySelector('label i');
+          if (required && v === '' && t !== 'bool') missing = missing || el.dataset.name;
+          (el.dataset.group === 'c' ? body : addition)[el.dataset.name] = v;
+        });
+        if (missing) { toast('请填写 ' + (FIELD_ZH[missing] || missing)); return; }
+        body.addition = JSON.stringify(addition);
+        try {
+          await api('/api/admin/storage/' + (existing ? 'update' : 'create'), body);
+          toast(existing ? '已保存' : '已添加');
+          closeSheet();
+        } catch (e) {
+          // OpenList keeps a storage it failed to initialise so that it can be fixed
+          toast('保存了，但连接失败：' + e.message);
+          closeSheet();
+        }
+        loadStorages();
+      });
+  }
+  $('sheetBody').addEventListener('click', function (ev) {
+    var sw = ev.target.closest('button.sw[data-name]');
+    if (sw) sw.classList.toggle('on');
+  });
+
+  // ---- import storages from an OpenList backup file on a USB stick ----
+  $('btnStImport').onclick = async function () {
+    var d = await run('usb-backups', false);
+    if (!d) return;
+    if (!d.files.length) {
+      dialog({ title: '没有找到备份文件', text: '在电脑上的 OpenList 后台“备份 & 恢复”导出备份，把 .json 文件放到 U 盘根目录，再插到车上重试。', alert: true, ok: '知道了' });
+      return;
+    }
+    openSheet('从 U 盘导入存储', '<div class="card">' + d.files.map(function (f) {
+      return '<div class="item"><div class="grow name mono">' + esc(f) + '</div><button class="btn sm primary" data-backup="' + esc(f) + '">导入</button></div>';
+    }).join('') + '</div><p class="muted small">只导入备份里的“存储”配置；不在精简版支持范围内的存储类型会被跳过。</p>');
+  };
+  $('sheetContent').addEventListener('click', async function (ev) {
+    var b = ev.target.closest('button[data-backup]');
+    if (!b) return;
+    b.disabled = true;
+    try {
+      var d = await helper('read-backup ' + b.dataset.backup);
+      var backup = JSON.parse(d.text);
+      var names = await api('/api/admin/driver/names');
+      var done = 0, skipped = 0, failed = 0;
+      var have = (state.storages || []).map(function (s) { return s.mount_path; });
+      for (var i = 0; i < (backup.storages || []).length; i++) {
+        var st = backup.storages[i];
+        if (names.indexOf(st.driver) < 0 || have.indexOf(st.mount_path) >= 0) { skipped++; continue; }
+        var body = Object.assign({}, st); delete body.id; delete body.status; delete body.modified;
+        try { await api('/api/admin/storage/create', body); done++; } catch (e) { failed++; }
+      }
+      closeSheet();
+      dialog({ title: '导入完成', text: '成功 ' + done + ' 个，跳过 ' + skipped + ' 个，连接失败 ' + failed + ' 个。', alert: true, ok: '好' });
+    } catch (e) { toast('导入失败：' + e.message); b.disabled = false; }
+    loadStorages();
+  });
+
+  // ---------------------------------------------------------------- files --
+  var ICON_DIR = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
+  var ICON_FILE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/></svg>';
+  function fmtSize(n) {
+    if (!n) return '';
+    var u = ['B', 'KB', 'MB', 'GB', 'TB'], i = 0;
+    while (n >= 1024 && i < 4) { n /= 1024; i++; }
+    return (i ? n.toFixed(1) : n) + ' ' + u[i];
+  }
+  async function browse(path) {
+    state.path = path;
+    var parts = path.split('/').filter(Boolean), acc = '';
+    $('crumbs').innerHTML = '<button data-path="/">根目录</button>' + parts.map(function (p) {
+      acc += '/' + p;
+      return '<span class="muted">/</span><button data-path="' + esc(acc) + '">' + esc(p) + '</button>';
+    }).join('');
+    var box = $('fileList');
+    box.innerHTML = '<div class="empty">正在加载…</div>';
+    try {
+      var d = await api('/api/fs/list', { path: path, page: 1, per_page: 200, refresh: false });
+      var list = (d && d.content) || [];
+      if (!list.length) { box.innerHTML = '<div class="empty">空目录</div>'; return; }
+      list.sort(function (a, b) { return (b.is_dir - a.is_dir) || a.name.localeCompare(b.name, 'zh'); });
+      box.innerHTML = list.map(function (f) {
+        var full = (path === '/' ? '' : path) + '/' + f.name;
+        return '<div class="file' + (f.is_dir ? ' dir' : '') + '"' + (f.is_dir ? ' data-path="' + esc(full) + '"' : '') + '>' +
+          (f.is_dir ? ICON_DIR : ICON_FILE) + '<div class="grow" style="word-break:break-all">' + esc(f.name) + '</div>' +
+          '<span class="muted small">' + (f.is_dir ? '' : fmtSize(f.size)) + '</span></div>';
+      }).join('') + (d.total > list.length ? '<div class="empty small">仅显示前 ' + list.length + ' 项，共 ' + d.total + ' 项</div>' : '');
+    } catch (e) {
+      box.innerHTML = '<div class="empty">' + esc(e.message) + '</div>';
+    }
+  }
+  $('crumbs').onclick = $('fileList').onclick = function (ev) {
+    var el = ev.target.closest('[data-path]');
+    if (el) browse(el.dataset.path);
+  };
 
   // ----------------------------------------------------------------- logs --
   async function loadLogs() {
@@ -574,6 +793,7 @@
       Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (b) { b.classList.toggle('on', b === btn); });
       Array.prototype.forEach.call(document.querySelectorAll('section'), function (s) { s.classList.toggle('on', s.id === 'tab-' + state.tab); });
       if (state.tab === 'storage') loadStorages();
+      if (state.tab === 'files') browse(state.path || '/');
       if (state.tab === 'logs') loadLogs();
       document.querySelector('main').scrollTop = 0;
     };

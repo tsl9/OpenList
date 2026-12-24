@@ -6,7 +6,7 @@
 #   tesla/build.sh pack       only pack (binary must already exist)
 #
 # Environment:
-#   FRONTEND_VERSION   OpenList-Frontend release to embed (default: matches VERSION file)
+#   WITH_FRONTEND=1    also embed the stock OpenList web UI (adds ~70 MB)
 #   PLAIDBOX_SDK       path to PlaidBox sdk/tesla_app_sdk.py (cloned automatically if unset)
 #   SIGN_KEY           optional ECDSA P-256 private key used to sign the package
 #   OUT_DIR            output directory (default: tesla/out)
@@ -25,9 +25,18 @@ FRONTEND_VERSION="${FRONTEND_VERSION:-$OPENLIST_FRONTEND_VERSION}"
 FRONTEND_REPO="${FRONTEND_REPO:-OpenListTeam/OpenList-Frontend}"
 PKG_VERSION="$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$APP_DIR/tpkg.json" | head -n1)"
 
+# The lean build does not embed the stock OpenList web UI (~70 MB): the
+# manager app talks to the HTTP API directly. Only a tiny placeholder page is
+# embedded so that the server's static handler has something to serve.
+# Set WITH_FRONTEND=1 to embed the full upstream UI instead.
 build_frontend() {
-    if [ -f "$ROOT/public/dist/index.html" ] && [ "${FORCE_FRONTEND:-0}" != "1" ]; then
-        echo "==> frontend already present in public/dist"
+    local d="$ROOT/public/dist"
+    find "$d" -mindepth 1 ! -name README.md -delete
+    if [ "${WITH_FRONTEND:-0}" != "1" ]; then
+        cat > "$d/index.html" <<'HTML'
+<!DOCTYPE html><meta charset="utf-8"><title>OpenList</title>
+<p>OpenList (Tesla lean build) is running. Manage it from the OpenList app on the car screen.</p>
+HTML
         return
     fi
     mkdir -p "$CACHE_DIR"
@@ -38,23 +47,7 @@ build_frontend() {
             "https://github.com/${FRONTEND_REPO}/releases/download/${FRONTEND_VERSION}/openlist-frontend-dist-${FRONTEND_VERSION}.tar.gz"
         mv -f "$tgz.part" "$tgz"
     fi
-    find "$ROOT/public/dist" -mindepth 1 ! -name README.md -delete
-    tar -xzf "$tgz" -C "$ROOT/public/dist"
-    prune_frontend
-}
-
-# The stock web UI embeds ~70 MB of assets. Most of that is optional viewers
-# that make no sense on a car screen; dropping them only disables those
-# previews (set KEEP_FULL_FRONTEND=1 to keep everything).
-prune_frontend() {
-    [ "${KEEP_FULL_FRONTEND:-0}" = "1" ] && return
-    local d="$ROOT/public/dist"
-    # code editor, diagram / formula / subtitle / HEIC renderers
-    rm -rf "$d/static/monaco-editor" "$d/static/mermaid" "$d/static/katex" \
-           "$d/static/libass-wasm" "$d/static/libheif"
-    # bundles for pre-2020 browsers (the car runs Chromium 110+), PDF engine
-    find "$d/assets" -type f \( -name '*-legacy-*' -o -name 'pdfium*' \) -delete
-    echo "==> frontend pruned to $(du -sh "$d" | cut -f1)"
+    tar -xzf "$tgz" -C "$d"
 }
 
 build_binary() {
@@ -68,7 +61,7 @@ build_binary() {
     # Tesla MCU2 (Intel Atom) has no AVX and the car ships an old glibc:
     # build fully static for the x86-64-v1 baseline.
     (cd "$ROOT" && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 GOAMD64=v1 \
-        go build -trimpath -tags jsoniter,tesla \
+        go build -trimpath -tags jsoniter,tesla,nomsgpack \
         -ldflags "-w -s \
             -X '$pkg.BuiltAt=$built' \
             -X '$pkg.GitAuthor=The OpenList Projects Contributors <noreply@oplist.org>' \

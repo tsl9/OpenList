@@ -227,8 +227,41 @@ cmd_usb() {
         [ "$first" = 1 ] || items+=","
         first=0
         items+="$(json_str "$mp")"
-    done < <(awk '$2 ~ /^\/(mnt\/(usb|media|lightshow)|media|run\/media)(\/|$)/ {print $2}' /proc/mounts 2>/dev/null | sed 's/\\040/ /g' | sort -u)
+    done < <(usb_roots)
     printf '{"ok":true,"mounts":[%s]}\n' "$items"
+}
+
+usb_roots() {
+    awk '$2 ~ /^\/(mnt\/(usb|media|lightshow)|media|run\/media)(\/|$)/ {print $2}' /proc/mounts 2>/dev/null | sed 's/\\040/ /g' | sort -u
+    [ -n "${OPENLIST_TESLA_USB_DIR:-}" ] && echo "$OPENLIST_TESLA_USB_DIR"
+}
+
+# OpenList backup files (*.json with a "storages" list) in the top level of a USB stick.
+cmd_usb_backups() {
+    local items="" first=1 root f
+    while IFS= read -r root; do
+        [ -d "$root" ] || continue
+        for f in "$root"/*.json; do
+            [ -f "$f" ] || continue
+            [ "$(wc -c < "$f" 2>/dev/null || echo 0)" -le 98304 ] || continue
+            grep -q '"storages"' "$f" 2>/dev/null || continue
+            [ "$first" = 1 ] || items+=","
+            first=0
+            items+="$(json_str "$f")"
+        done
+    done < <(usb_roots)
+    printf '{"ok":true,"files":[%s]}\n' "$items"
+}
+
+cmd_read_backup() {
+    local f="$1" root ok=0
+    [[ "$f" != *..* ]] && [[ "$f" == *.json ]] && [ -f "$f" ] || fail "无效的备份文件"
+    while IFS= read -r root; do
+        [ -n "$root" ] && [ "${f%/*}" = "$root" ] && ok=1
+    done < <(usb_roots)
+    [ "$ok" = 1 ] || fail "只能读取 U 盘根目录下的备份文件"
+    [ "$(wc -c < "$f")" -le 98304 ] || fail "文件过大（上限 96 KB）"
+    printf '{"ok":true,"text":%s}\n' "$(json_str "$(cat "$f")")"
 }
 
 cmd_switch() {
@@ -264,6 +297,8 @@ case "$ACT" in
     logs)            cmd_logs "${ARGS[1]:-200}" ;;
     clear-logs)      cmd_clear_logs ;;
     usb)             cmd_usb ;;
+    usb-backups)     cmd_usb_backups ;;
+    read-backup)     cmd_read_backup "${1#read-backup }" ;;
     switch-status)   cmd_switch status ;;
     switch-on)       cmd_switch on ;;
     switch-off)      cmd_switch off ;;

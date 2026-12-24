@@ -3,7 +3,7 @@
   "app_id": "openlist.server",
   "name": "OpenList 网盘服务",
   "launcher_title_ascii": "OpenList",
-  "summary": "车机常驻的精简版 OpenList：聚合本地 U 盘与国内主流网盘，仅车机本机可访问、无需登录，其他车机应用可直接调用 HTTP API；附带触屏管理面板（启停、端口、存储、日志）。",
+  "summary": "车机常驻的精简版 OpenList：聚合本地 U 盘与国内主流网盘，仅车机本机可访问、无需登录，其他车机应用可直接调用 HTTP API；附带触屏管理面板（启停、端口、存储管理、文件浏览、日志）。",
   "category": "tools",
   "type": "webapp",
   "surfaces": [

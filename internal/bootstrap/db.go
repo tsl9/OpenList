@@ -10,8 +10,6 @@ import (
 	"github.com/OpenListTeam/OpenList/v4/internal/conf"
 	"github.com/OpenListTeam/OpenList/v4/internal/db"
 	log "github.com/sirupsen/logrus"
-	"gorm.io/driver/mysql"
-	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
 	"gorm.io/gorm/schema"
@@ -60,7 +58,7 @@ func InitDB() {
 					dsn = fmt.Sprintf("%s:%s@tcp(%s:%d)/%s?charset=utf8mb4&parseTime=True&loc=Local&tls=%s",
 						database.User, database.Password, database.Host, database.Port, database.Name, database.SSLMode)
 				}
-				dB, err = gorm.Open(mysql.Open(dsn), gormConfig)
+				dB, err = openMySQL(dsn, gormConfig)
 			}
 		case "postgres":
 			{
@@ -74,7 +72,7 @@ func InitDB() {
 							database.Host, database.User, database.Name, database.Port, database.SSLMode)
 					}
 				}
-				dB, err = gorm.Open(postgres.Open(dsn), gormConfig)
+				dB, err = openPostgres(dsn, gormConfig)
 			}
 		default:
 			log.Fatalf("not supported database type: %s", database.Type)

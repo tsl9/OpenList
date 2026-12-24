@@ -12,7 +12,7 @@
 | --- | --- | --- |
 | 后台服务 | `app/openlist.server/service/run` | PlaidBox 伴生服务。守护 OpenList 进程，崩溃自动拉起，写心跳和服务发现文件 |
 | 精简版 OpenList | `go build -tags tesla` | 见下方「精简了什么」 |
-| 管理面板 | `app/openlist.server/http/index.html` | 底栏图标打开的 WebApp：启停 / 重启、改端口、查看与启停存储、一键挂载 U 盘、看日志、内嵌打开 OpenList 网页 |
+| 管理面板 | `app/openlist.server/http/index.html` | 底栏图标打开的 WebApp：启停 / 重启、改端口、添加 / 编辑 / 启停 / 删除存储、一键挂载 U 盘、从 U 盘导入存储配置、浏览文件、看日志 |
 | 特权脚本 | `app/openlist.server/backend/helper.sh` | 管理面板通过 PlaidBox Host Bridge 调用；同时接入顶栏「快捷开关」 |
 
 ### 精简了什么（相对官方 OpenList）
@@ -23,9 +23,13 @@
 - **没有登录和密码保护**：所有请求都以内置管理员身份执行，不需要账号、令牌。
 - **只允许车机本机访问**：强制只监听 `127.0.0.1`（配置文件和环境变量都改不了），HTTPS / Unix Socket 关闭。
 - **去掉 WebDAV、S3、FTP、SFTP** 服务端；全文索引只留内置数据库；不含压缩包浏览。
-- **网页前端瘦身**：去掉代码编辑器、公式 / 流程图 / 字幕 / HEIC / PDF 预览和旧浏览器兼容包。
+- **不内嵌官方网页前端**（约 70 MB）：存储的增删改都在管理面板里完成，表单按各驱动自己的字段定义自动生成。
+- 另外去掉了 PDF 封面渲染（及其内嵌字体）、MySQL / PostgreSQL 驱动、msgpack 等用不到的依赖。
 
-体积：二进制 163 MB → 82 MB，安装包 57 MB → 32 MB。
+体积：二进制 163 MB → **47 MB**，安装包 57 MB → **约 17 MB**。
+
+> 网盘的 `refresh_token` / `cookie` 很长，在车机屏幕上输入不方便。推荐在电脑上的 OpenList 里配好存储，
+> 在“备份 & 恢复”导出备份 `.json`（不超过 96 KB），放到 U 盘根目录，然后在管理面板“存储 → 从 U 盘导入”。
 
 ### 特斯拉环境适配
 
@@ -33,7 +37,7 @@
   `127.0.0.1`。服务会额外在这些命名空间的回环地址上监听同一个端口（[`internal/tesla`](../internal/tesla)），
   并持续轮询，命名空间重建后自动重新挂上。
 - `/opt/games/usr` 是 `noexec`：启动时把二进制复制到内存盘 `/run/appstore/services/openlist.server/` 再执行
-  （会占用约 82 MB 内存盘）。
+  （会占用约 47 MB 内存盘）。
 - 纯静态、`GOAMD64=v1` 编译，AMD（infoz）和 Intel（ice）车机通用，不依赖车机 glibc。
 - 数据（数据库、配置）在 `/opt/games/var/Plugin.openlist.server/data`，重启和 OTA 后保留。
 
@@ -71,13 +75,13 @@ cat /run/appstore/services/openlist.server/endpoint.json
 
 ## 构建
 
-需要 Go（版本见根目录 `go.mod`）、Python 3、`curl`、`git`。
+需要 Go（版本见根目录 `go.mod`）、Python 3、`git`。
 
 ```bash
 tesla/build.sh
 ```
 
-产物在 `tesla/out/openlist.server-<版本>.tpkg.tar.gz`。脚本会下载并裁剪前端、用 `-tags tesla` 编译，
+产物在 `tesla/out/openlist.server-<版本>.tpkg.tar.gz`。脚本用 `-tags tesla` 编译静态二进制，
 再用 PlaidBox SDK 打包（自动克隆到 `tesla/.cache`，也可以用 `PLAIDBOX_SDK=/path/to/tesla_app_sdk.py` 指定）。
 要给自己的软件源签名，加 `SIGN_KEY=~/plaidbox-keys/myrepo.key`。
 
