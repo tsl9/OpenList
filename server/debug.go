@@ -2,7 +2,6 @@ package server
 
 import (
 	"net/http"
-	_ "net/http/pprof"
 	"runtime"
 
 	"github.com/OpenListTeam/OpenList/v4/internal/conf"
@@ -11,10 +10,6 @@ import (
 	"github.com/OpenListTeam/OpenList/v4/server/middlewares"
 	"github.com/gin-gonic/gin"
 )
-
-func _pprof(g *gin.RouterGroup) {
-	g.Any("/*name", gin.WrapH(http.DefaultServeMux))
-}
 
 func debug(g *gin.RouterGroup) {
 	g.GET("/path/*path", middlewares.Down(sign.Verify), func(c *gin.Context) {

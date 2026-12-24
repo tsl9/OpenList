@@ -16,10 +16,6 @@ import (
 	"github.com/OpenListTeam/OpenList/v4/internal/stream"
 	"github.com/OpenListTeam/OpenList/v4/pkg/utils"
 	hash_extend "github.com/OpenListTeam/OpenList/v4/pkg/utils/hash"
-	"github.com/aws/aws-sdk-go/aws"
-	"github.com/aws/aws-sdk-go/aws/credentials"
-	"github.com/aws/aws-sdk-go/aws/session"
-	"github.com/aws/aws-sdk-go/service/s3/s3manager"
 	"github.com/go-resty/resty/v2"
 )
 
@@ -410,28 +406,7 @@ func (xc *XunLeiCommon) Put(ctx context.Context, dstDir model.Obj, file model.Fi
 	param := resp.Resumable.Params
 	if resp.UploadType == UPLOAD_TYPE_RESUMABLE {
 		param.Endpoint = strings.TrimLeft(param.Endpoint, param.Bucket+".")
-		s, err := session.NewSession(&aws.Config{
-			Credentials: credentials.NewStaticCredentials(param.AccessKeyID, param.AccessKeySecret, param.SecurityToken),
-			Region:      aws.String("xunlei"),
-			Endpoint:    aws.String(param.Endpoint),
-		})
-		if err != nil {
-			return err
-		}
-		uploader := s3manager.NewUploader(s)
-		if file.GetSize() > s3manager.MaxUploadParts*s3manager.DefaultUploadPartSize {
-			uploader.PartSize = file.GetSize() / (s3manager.MaxUploadParts - 1)
-		}
-		_, err = uploader.UploadWithContext(ctx, &s3manager.UploadInput{
-			Bucket:  aws.String(param.Bucket),
-			Key:     aws.String(param.Key),
-			Expires: aws.Time(param.Expiration),
-			Body: driver.NewLimitedUploadStream(ctx, &driver.ReaderUpdatingProgress{
-				Reader:         file,
-				UpdateProgress: up,
-			}),
-		})
-		return err
+		return uploadResumable(ctx, resumableParams(param), file, up)
 	}
 	return nil
 }

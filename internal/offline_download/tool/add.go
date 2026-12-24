@@ -8,15 +8,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	_115 "github.com/OpenListTeam/OpenList/v4/drivers/115"
-	_115_open "github.com/OpenListTeam/OpenList/v4/drivers/115_open"
-	_123 "github.com/OpenListTeam/OpenList/v4/drivers/123"
-	_123_open "github.com/OpenListTeam/OpenList/v4/drivers/123_open"
-	"github.com/OpenListTeam/OpenList/v4/drivers/guangyapan"
-	"github.com/OpenListTeam/OpenList/v4/drivers/pikpak"
-	"github.com/OpenListTeam/OpenList/v4/drivers/thunder"
-	"github.com/OpenListTeam/OpenList/v4/drivers/thunder_browser"
-	"github.com/OpenListTeam/OpenList/v4/drivers/thunderx"
 	"github.com/OpenListTeam/OpenList/v4/internal/conf"
 	"github.com/OpenListTeam/OpenList/v4/internal/driver"
 	"github.com/OpenListTeam/OpenList/v4/internal/errs"
@@ -118,57 +109,57 @@ func AddURL(ctx context.Context, args *AddURLArgs) (task.TaskExtensionInfo, erro
 	// 如果当前 storage 是对应网盘，则直接下载到目标路径，无需转存
 	switch args.Tool {
 	case "115 Cloud":
-		if _, ok := storage.(*_115.Pan115); ok {
+		if storageDriverName(storage) == "115 Cloud" {
 			tempDir = args.DstDirPath
 		} else {
 			tempDir = filepath.Join(setting.GetStr(conf.Pan115TempDir), uid)
 		}
 	case "115 Open":
-		if _, ok := storage.(*_115_open.Open115); ok {
+		if storageDriverName(storage) == "115 Open" {
 			tempDir = args.DstDirPath
 		} else {
 			tempDir = filepath.Join(setting.GetStr(conf.Pan115OpenTempDir), uid)
 		}
 	case "123 Open":
-		if _, ok := storage.(*_123_open.Open123); ok && dstDirActualPath != "/" {
+		if storageDriverName(storage) == "123 Open" && dstDirActualPath != "/" {
 			// directly offline downloading to the root path is not allowed via 123 open platform
 			tempDir = args.DstDirPath
 		} else {
 			tempDir = filepath.Join(setting.GetStr(conf.Pan123OpenTempDir), uid)
 		}
 	case "123Pan":
-		if _, ok := storage.(*_123.Pan123); ok {
+		if storageDriverName(storage) == "123Pan" {
 			tempDir = args.DstDirPath
 		} else {
 			tempDir = filepath.Join(setting.GetStr(conf.Pan123TempDir), uid)
 		}
 	case "PikPak":
-		if _, ok := storage.(*pikpak.PikPak); ok {
+		if storageDriverName(storage) == "PikPak" {
 			tempDir = args.DstDirPath
 		} else {
 			tempDir = filepath.Join(setting.GetStr(conf.PikPakTempDir), uid)
 		}
 	case "Thunder":
-		if _, ok := storage.(*thunder.Thunder); ok {
+		if storageDriverName(storage) == "Thunder" {
 			tempDir = args.DstDirPath
 		} else {
 			tempDir = filepath.Join(setting.GetStr(conf.ThunderTempDir), uid)
 		}
 	case "ThunderBrowser":
-		switch storage.(type) {
-		case *thunder_browser.ThunderBrowser, *thunder_browser.ThunderBrowserExpert:
+		switch storageDriverName(storage) {
+		case "ThunderBrowser", "ThunderBrowserExpert":
 			tempDir = args.DstDirPath
 		default:
 			tempDir = filepath.Join(setting.GetStr(conf.ThunderBrowserTempDir), uid)
 		}
 	case "ThunderX":
-		if _, ok := storage.(*thunderx.ThunderX); ok {
+		if storageDriverName(storage) == "ThunderX" {
 			tempDir = args.DstDirPath
 		} else {
 			tempDir = filepath.Join(setting.GetStr(conf.ThunderXTempDir), uid)
 		}
 	case "GuangYaPan":
-		if _, ok := storage.(*guangyapan.GuangYaPan); ok {
+		if storageDriverName(storage) == "GuangYaPan" {
 			tempDir = args.DstDirPath
 		} else {
 			tempBase := setting.GetStr(conf.GuangYaPanTempDir)
@@ -233,28 +224,24 @@ func ed2kToolForStorage(storage driver.Driver) string {
 
 // NativeToolName returns the offline-download tool implemented by storage.
 func NativeToolName(storage driver.Driver) string {
-	switch storage.(type) {
-	case *_115.Pan115:
-		return "115 Cloud"
-	case *_115_open.Open115:
-		return "115 Open"
-	case *_123.Pan123:
-		return "123Pan"
-	case *_123_open.Open123:
-		return "123 Open"
-	case *guangyapan.GuangYaPan:
-		return "GuangYaPan"
-	case *pikpak.PikPak:
-		return "PikPak"
-	case *thunder.Thunder:
-		return "Thunder"
-	case *thunderx.ThunderX:
-		return "ThunderX"
-	case *thunder_browser.ThunderBrowser, *thunder_browser.ThunderBrowserExpert:
+	switch name := storageDriverName(storage); name {
+	case "115 Cloud", "115 Open", "123Pan", "123 Open", "GuangYaPan", "PikPak", "Thunder", "ThunderX":
+		return name
+	case "ThunderBrowser", "ThunderBrowserExpert":
 		return "ThunderBrowser"
 	default:
 		return ""
 	}
+}
+
+// storageDriverName returns the registered driver name of storage ("" for nil).
+// Drivers are matched by name rather than by concrete type so that this
+// package does not force every one of them to be linked into the binary.
+func storageDriverName(storage driver.Driver) string {
+	if storage == nil {
+		return ""
+	}
+	return storage.Config().Name
 }
 
 // ed2kCapableTools 支持 ed2k 协议的工具列表

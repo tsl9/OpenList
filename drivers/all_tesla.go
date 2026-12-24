@@ -8,7 +8,6 @@ package drivers
 import (
 	_ "github.com/OpenListTeam/OpenList/v4/drivers/115"
 	_ "github.com/OpenListTeam/OpenList/v4/drivers/115_open"
-	_ "github.com/OpenListTeam/OpenList/v4/drivers/123"
 	_ "github.com/OpenListTeam/OpenList/v4/drivers/123_open"
 	_ "github.com/OpenListTeam/OpenList/v4/drivers/139"
 	_ "github.com/OpenListTeam/OpenList/v4/drivers/189"

@@ -95,7 +95,7 @@ func Start() {
 	LoadStorages()
 	InitTaskManager()
 	// 初始化转码模块（总开关关时也会启动 manager，但本地 worker 仅在 enabled 时由 Manager.Start 内部按 run_mode 启动）
-	if transcode.IsEnabled() {
+	if !tesla.Lean && transcode.IsEnabled() {
 		transcode.Default().Start()
 	}
 	if !flags.Debug && !flags.Dev {
@@ -136,7 +136,7 @@ func Start() {
 			}
 		}()
 	}
-	if conf.Conf.Scheme.HttpsPort != -1 {
+	if !tesla.Lean && conf.Conf.Scheme.HttpsPort != -1 {
 		httpsBase := fmt.Sprintf("%s:%d", conf.Conf.Scheme.Address, conf.Conf.Scheme.HttpsPort)
 		fmt.Printf("start HTTPS server @ %s\n", httpsBase)
 		utils.Log.Infof("start HTTPS server @ %s", httpsBase)
@@ -176,7 +176,7 @@ func Start() {
 			}()
 		}
 	}
-	if conf.Conf.Scheme.UnixFile != "" {
+	if !tesla.Lean && conf.Conf.Scheme.UnixFile != "" {
 		fmt.Printf("start unix server @ %s\n", conf.Conf.Scheme.UnixFile)
 		utils.Log.Infof("start unix server @ %s", conf.Conf.Scheme.UnixFile)
 		unixSrv = &http.Server{Handler: httpHandler}
@@ -207,7 +207,7 @@ func Start() {
 			}
 		}()
 	}
-	if conf.Conf.S3.Port != -1 && conf.Conf.S3.Enable {
+	if !tesla.Lean && conf.Conf.S3.Port != -1 && conf.Conf.S3.Enable {
 		s3r := gin.New()
 		s3r.Use(gin.LoggerWithWriter(log.StandardLogger().Out), gin.RecoveryWithWriter(log.StandardLogger().Out))
 		server.InitS3(s3r)
@@ -233,7 +233,7 @@ func Start() {
 			}
 		}()
 	}
-	if conf.Conf.FTP.Listen != "" && conf.Conf.FTP.Enable {
+	if !tesla.Lean && conf.Conf.FTP.Listen != "" && conf.Conf.FTP.Enable {
 		var err error
 		ftpDriver, err = server.NewMainDriver()
 		if err != nil {
@@ -255,7 +255,7 @@ func Start() {
 			}()
 		}
 	}
-	if conf.Conf.SFTP.Listen != "" && conf.Conf.SFTP.Enable {
+	if !tesla.Lean && conf.Conf.SFTP.Listen != "" && conf.Conf.SFTP.Enable {
 		var err error
 		sftpDriver, err = server.NewSftpDriver()
 		if err != nil {
@@ -305,7 +305,7 @@ func Shutdown(timeout time.Duration) {
 			}
 			httpsSrv = nil
 		}()
-		if quicSrv != nil && conf.Conf.Scheme.EnableH3 {
+		if !tesla.Lean && quicSrv != nil && conf.Conf.Scheme.EnableH3 {
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
@@ -336,7 +336,7 @@ func Shutdown(timeout time.Duration) {
 			s3Srv = nil
 		}()
 	}
-	if conf.Conf.FTP.Listen != "" && conf.Conf.FTP.Enable && ftpServer != nil {
+	if !tesla.Lean && conf.Conf.FTP.Listen != "" && conf.Conf.FTP.Enable && ftpServer != nil {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
@@ -350,7 +350,7 @@ func Shutdown(timeout time.Duration) {
 			ftpServer = nil
 		}()
 	}
-	if conf.Conf.SFTP.Listen != "" && conf.Conf.SFTP.Enable && sftpServer != nil {
+	if !tesla.Lean && conf.Conf.SFTP.Listen != "" && conf.Conf.SFTP.Enable && sftpServer != nil {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()

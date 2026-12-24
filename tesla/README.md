@@ -17,16 +17,23 @@
 
 ### 精简了什么（相对官方 OpenList）
 
-- **存储驱动**：只保留本地磁盘（U 盘）和国内网盘：115 / 115 Open、123 / 123 Open、139 移动云盘、
+- **存储驱动**：只保留本地磁盘（U 盘）和国内网盘：115 / 115 Open、123 Open、139 移动云盘、
   天翼云盘（189 / 189PC）、阿里云盘 Open、百度网盘、夸克 / UC / 夸克 Open、迅雷、微云。
   想增删，改 [`drivers/all_tesla.go`](../drivers/all_tesla.go) 一个文件即可。
-- **没有登录和密码保护**：所有请求都以内置管理员身份执行，不需要账号、令牌。
-- **只允许车机本机访问**：强制只监听 `127.0.0.1`（配置文件和环境变量都改不了），HTTPS / Unix Socket 关闭。
-- **去掉 WebDAV、S3、FTP、SFTP** 服务端；全文索引只留内置数据库；不含压缩包浏览。
+- **没有登录和密码保护**：所有请求都以内置管理员身份执行，不需要账号、令牌；通行密钥（WebAuthn）、
+  SSO、LDAP、两步验证、用户管理等接口都不注册。
+- **只允许车机本机访问**：强制只监听 `127.0.0.1`（配置文件和环境变量都改不了），HTTPS / HTTP3 / Unix Socket 关闭。
+- **去掉 WebDAV、S3、FTP、SFTP** 服务端，以及媒体库、Emby / Subsonic 接口、转码、分享、压缩包浏览、MCP。
 - **不内嵌官方网页前端**（约 70 MB）：存储的增删改都在管理面板里完成，表单按各驱动自己的字段定义自动生成。
-- 另外去掉了 PDF 封面渲染（及其内嵌字体）、MySQL / PostgreSQL 驱动、msgpack 等用不到的依赖。
+- **去掉的零散功能**：迅雷上传新文件（秒传仍可用）、本地视频截图缩略图、PDF 封面渲染、
+  MySQL / PostgreSQL、命令行里的 `storage` 交互界面和 `crypt` 工具、pprof 调试接口。
+- **依赖瘦身**：gin 框架自带但用不到的 HTTP/3、BSON、YAML、TOML、ProtoBuf、msgpack 编解码在编译时换成空壳
+  （[`overlay/gen.py`](overlay/gen.py)，不改仓库的 `go.mod`）；编译时关闭内联。
 
-体积：二进制 163 MB → **47 MB**，安装包 57 MB → **约 17 MB**。
+体积：二进制 163 MB → **25 MB**，安装包 57 MB → **约 9 MB**。
+
+剩下的 25 MB 里，纯 Go 的 SQLite 引擎约占 6 MB，其余主要是 Go 运行时、TLS / HTTP 协议栈和 gin / gorm 框架；
+只用这几样写一个空程序就有 22 MB，所以再靠删功能已经压不下去多少。
 
 > 网盘的 `refresh_token` / `cookie` 很长，在车机屏幕上输入不方便。推荐在电脑上的 OpenList 里配好存储，
 > 在“备份 & 恢复”导出备份 `.json`（不超过 96 KB），放到 U 盘根目录，然后在管理面板“存储 → 从 U 盘导入”。
@@ -37,7 +44,7 @@
   `127.0.0.1`。服务会额外在这些命名空间的回环地址上监听同一个端口（[`internal/tesla`](../internal/tesla)），
   并持续轮询，命名空间重建后自动重新挂上。
 - `/opt/games/usr` 是 `noexec`：启动时把二进制复制到内存盘 `/run/appstore/services/openlist.server/` 再执行
-  （会占用约 47 MB 内存盘）。
+  （会占用约 25 MB 内存盘）。
 - 纯静态、`GOAMD64=v1` 编译，AMD（infoz）和 Intel（ice）车机通用，不依赖车机 glibc。
 - 数据（数据库、配置）在 `/opt/games/var/Plugin.openlist.server/data`，重启和 OTA 后保留。
 

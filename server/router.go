@@ -45,7 +45,9 @@ func Init(e *gin.Engine) {
 		WebDav(g.Group("/dav"))
 		S3(g.Group("/s3"))
 	}
-	MCP(g)
+	if !tesla.Lean {
+		MCP(g)
+	}
 
 	downloadLimiter := middlewares.DownloadRateLimiter(stream.ClientDownloadLimit)
 	signCheck := middlewares.Down(sign.Verify)
@@ -53,115 +55,131 @@ func Init(e *gin.Engine) {
 	g.GET("/p/*path", middlewares.PathParse, signCheck, downloadLimiter, handles.Proxy)
 	g.HEAD("/d/*path", middlewares.PathParse, signCheck, handles.Down)
 	g.HEAD("/p/*path", middlewares.PathParse, signCheck, handles.Proxy)
-	archiveSignCheck := middlewares.Down(sign.VerifyArchive)
-	g.GET("/ad/*path", middlewares.PathParse, archiveSignCheck, downloadLimiter, handles.ArchiveDown)
-	g.GET("/ap/*path", middlewares.PathParse, archiveSignCheck, downloadLimiter, handles.ArchiveProxy)
-	g.GET("/ae/*path", middlewares.PathParse, archiveSignCheck, downloadLimiter, handles.ArchiveInternalExtract)
-	g.HEAD("/ad/*path", middlewares.PathParse, archiveSignCheck, handles.ArchiveDown)
-	g.HEAD("/ap/*path", middlewares.PathParse, archiveSignCheck, handles.ArchiveProxy)
-	g.HEAD("/ae/*path", middlewares.PathParse, archiveSignCheck, handles.ArchiveInternalExtract)
+	if !tesla.Lean {
+		archiveSignCheck := middlewares.Down(sign.VerifyArchive)
+		g.GET("/ad/*path", middlewares.PathParse, archiveSignCheck, downloadLimiter, handles.ArchiveDown)
+		g.GET("/ap/*path", middlewares.PathParse, archiveSignCheck, downloadLimiter, handles.ArchiveProxy)
+		g.GET("/ae/*path", middlewares.PathParse, archiveSignCheck, downloadLimiter, handles.ArchiveInternalExtract)
+		g.HEAD("/ad/*path", middlewares.PathParse, archiveSignCheck, handles.ArchiveDown)
+		g.HEAD("/ap/*path", middlewares.PathParse, archiveSignCheck, handles.ArchiveProxy)
+		g.HEAD("/ae/*path", middlewares.PathParse, archiveSignCheck, handles.ArchiveInternalExtract)
+	}
 
-	g.GET("/sd/:sid", middlewares.EmptyPathParse, middlewares.SharingIdParse, downloadLimiter, handles.SharingDown)
-	g.GET("/sd/:sid/*path", middlewares.PathParse, middlewares.SharingIdParse, downloadLimiter, handles.SharingDown)
-	g.HEAD("/sd/:sid", middlewares.EmptyPathParse, middlewares.SharingIdParse, handles.SharingDown)
-	g.HEAD("/sd/:sid/*path", middlewares.PathParse, middlewares.SharingIdParse, handles.SharingDown)
-	g.GET("/sad/:sid", middlewares.EmptyPathParse, middlewares.SharingIdParse, downloadLimiter, handles.SharingArchiveExtract)
-	g.GET("/sad/:sid/*path", middlewares.PathParse, middlewares.SharingIdParse, downloadLimiter, handles.SharingArchiveExtract)
-	g.HEAD("/sad/:sid", middlewares.EmptyPathParse, middlewares.SharingIdParse, handles.SharingArchiveExtract)
-	g.HEAD("/sad/:sid/*path", middlewares.PathParse, middlewares.SharingIdParse, handles.SharingArchiveExtract)
+	if !tesla.Lean {
+		g.GET("/sd/:sid", middlewares.EmptyPathParse, middlewares.SharingIdParse, downloadLimiter, handles.SharingDown)
+		g.GET("/sd/:sid/*path", middlewares.PathParse, middlewares.SharingIdParse, downloadLimiter, handles.SharingDown)
+		g.HEAD("/sd/:sid", middlewares.EmptyPathParse, middlewares.SharingIdParse, handles.SharingDown)
+		g.HEAD("/sd/:sid/*path", middlewares.PathParse, middlewares.SharingIdParse, handles.SharingDown)
+		g.GET("/sad/:sid", middlewares.EmptyPathParse, middlewares.SharingIdParse, downloadLimiter, handles.SharingArchiveExtract)
+		g.GET("/sad/:sid/*path", middlewares.PathParse, middlewares.SharingIdParse, downloadLimiter, handles.SharingArchiveExtract)
+		g.HEAD("/sad/:sid", middlewares.EmptyPathParse, middlewares.SharingIdParse, handles.SharingArchiveExtract)
+		g.HEAD("/sad/:sid/*path", middlewares.PathParse, middlewares.SharingIdParse, handles.SharingArchiveExtract)
 
-	// 转码播放：master/variant playlist 与切片下发；token 已包含在路径中作为鉴权
-	g.GET("/tc/:job/:token/master.m3u8", handles.TCMaster)
-	g.GET("/tc/:job/:token/:profile/playlist.m3u8", handles.TCPlaylist)
-	g.GET("/tc/:job/:token/:profile/:seg", handles.TCSegment)
+		// 转码播放：master/variant playlist 与切片下发；token 已包含在路径中作为鉴权
+		g.GET("/tc/:job/:token/master.m3u8", handles.TCMaster)
+		g.GET("/tc/:job/:token/:profile/playlist.m3u8", handles.TCPlaylist)
+		g.GET("/tc/:job/:token/:profile/:seg", handles.TCSegment)
+	}
 
 	api := g.Group("/api")
 	auth := api.Group("", middlewares.Auth(false))
 	webauthn := api.Group("/authn", middlewares.Authn)
 
-	api.POST("/auth/login", handles.Login)
-	api.POST("/auth/login/hash", handles.LoginHash)
-	api.POST("/auth/login/ldap", handles.LoginLdap)
+	if !tesla.Lean {
+		api.POST("/auth/login", handles.Login)
+		api.POST("/auth/login/hash", handles.LoginHash)
+		api.POST("/auth/login/ldap", handles.LoginLdap)
+	}
 	auth.GET("/me", handles.CurrentUser)
-	auth.POST("/me/update", handles.UpdateCurrent)
-	// 媒体应用密钥（每个登录用户都可以为自己的客户端签发密钥）
-	auth.GET("/me/appkey/list", handles.ListMediaAppKeys)
-	auth.POST("/me/appkey/create", handles.CreateMediaAppKey)
-	auth.POST("/me/appkey/delete", handles.DeleteMediaAppKey)
-	auth.GET("/me/sshkey/list", handles.ListMyPublicKey)
-	auth.POST("/me/sshkey/add", handles.AddMyPublicKey)
-	auth.POST("/me/sshkey/delete", handles.DeleteMyPublicKey)
-	auth.POST("/auth/2fa/generate", handles.Generate2FA)
-	auth.POST("/auth/2fa/verify", handles.Verify2FA)
-	auth.GET("/auth/logout", handles.LogOut)
+	if !tesla.Lean {
+		auth.POST("/me/update", handles.UpdateCurrent)
+		// 媒体应用密钥（每个登录用户都可以为自己的客户端签发密钥）
+		auth.GET("/me/appkey/list", handles.ListMediaAppKeys)
+		auth.POST("/me/appkey/create", handles.CreateMediaAppKey)
+		auth.POST("/me/appkey/delete", handles.DeleteMediaAppKey)
+		auth.GET("/me/sshkey/list", handles.ListMyPublicKey)
+		auth.POST("/me/sshkey/add", handles.AddMyPublicKey)
+		auth.POST("/me/sshkey/delete", handles.DeleteMyPublicKey)
+		auth.POST("/auth/2fa/generate", handles.Generate2FA)
+		auth.POST("/auth/2fa/verify", handles.Verify2FA)
+		auth.GET("/auth/logout", handles.LogOut)
 
-	// auth
-	api.GET("/auth/sso", handles.SSOLoginRedirect)
-	api.GET("/auth/sso_callback", handles.SSOLoginCallback)
-	api.GET("/auth/get_sso_id", handles.SSOLoginCallback)
-	api.GET("/auth/sso_get_token", handles.SSOLoginCallback)
+		// auth
+		api.GET("/auth/sso", handles.SSOLoginRedirect)
+		api.GET("/auth/sso_callback", handles.SSOLoginCallback)
+		api.GET("/auth/get_sso_id", handles.SSOLoginCallback)
+		api.GET("/auth/sso_get_token", handles.SSOLoginCallback)
 
-	// webauthn
-	api.GET("/authn/webauthn_begin_login", handles.BeginAuthnLogin)
-	api.POST("/authn/webauthn_finish_login", handles.FinishAuthnLogin)
-	webauthn.GET("/webauthn_begin_registration", handles.BeginAuthnRegistration)
-	webauthn.POST("/webauthn_finish_registration", handles.FinishAuthnRegistration)
-	webauthn.POST("/delete_authn", handles.DeleteAuthnLogin)
-	webauthn.GET("/getcredentials", handles.GetAuthnCredentials)
+		// webauthn
+		api.GET("/authn/webauthn_begin_login", handles.BeginAuthnLogin)
+		api.POST("/authn/webauthn_finish_login", handles.FinishAuthnLogin)
+		webauthn.GET("/webauthn_begin_registration", handles.BeginAuthnRegistration)
+		webauthn.POST("/webauthn_finish_registration", handles.FinishAuthnRegistration)
+		webauthn.POST("/delete_authn", handles.DeleteAuthnLogin)
+		webauthn.GET("/getcredentials", handles.GetAuthnCredentials)
+	}
 
 	// no need auth
 	public := api.Group("/public")
 	public.Any("/settings", handles.PublicSettings)
-	public.GET("/media_status", handles.PublicMediaStatus)
-	// 封面代理与本地缩略图（媒体库页面使用，免鉴权）
-	public.GET("/media/proxy", handles.PublicMediaProxy)
-	public.GET("/media/thumb", handles.PublicMediaThumb)
+	if !tesla.Lean {
+		public.GET("/media_status", handles.PublicMediaStatus)
+		// 封面代理与本地缩略图（媒体库页面使用，免鉴权）
+		public.GET("/media/proxy", handles.PublicMediaProxy)
+		public.GET("/media/thumb", handles.PublicMediaThumb)
+	}
 	public.Any("/offline_download_tools", handles.OfflineDownloadTools)
 	public.Any("/archive_extensions", handles.ArchiveExtensions)
 	public.Any("/init_status", handles.InitStatus)
-	public.POST("/init/setup", handles.InitSetup)
+	if !tesla.Lean {
+		public.POST("/init/setup", handles.InitSetup)
 
-	// 转码 Worker 协议端点（远程 Worker 节点对接，由共享密钥/token 鉴权，无需登录）
-	transcodeWorker := api.Group("/transcode/worker")
-	transcodeWorker.POST("/register", handles.WorkerRegister)
-	transcodeWorker.POST("/heartbeat", handles.WorkerHeartbeat)
-	transcodeWorker.POST("/claim", handles.WorkerClaim)
-	transcodeWorker.PUT("/segment", handles.WorkerSegmentUpload)
-	transcodeWorker.POST("/job/finish", handles.WorkerJobFinish)
+		// 转码 Worker 协议端点（远程 Worker 节点对接，由共享密钥/token 鉴权，无需登录）
+		transcodeWorker := api.Group("/transcode/worker")
+		transcodeWorker.POST("/register", handles.WorkerRegister)
+		transcodeWorker.POST("/heartbeat", handles.WorkerHeartbeat)
+		transcodeWorker.POST("/claim", handles.WorkerClaim)
+		transcodeWorker.PUT("/segment", handles.WorkerSegmentUpload)
+		transcodeWorker.POST("/job/finish", handles.WorkerJobFinish)
 
-	// Emby 兼容 API（自带鉴权与开关判断，路径大小写由 handler 归一化）
-	// 使用 @ 前缀，避免与用户自己创建的 /emby、/rest 目录冲突
-	g.Any("/@emby/*path", handles.EmbyAPI)
-	g.Any("/@mediabrowser/*path", handles.EmbyAPI)
-	// OpenSubsonic API（自带鉴权与开关判断）
-	g.Any("/@rest/*path", handles.SubsonicAPI)
+		// Emby 兼容 API（自带鉴权与开关判断，路径大小写由 handler 归一化）
+		// 使用 @ 前缀，避免与用户自己创建的 /emby、/rest 目录冲突
+		g.Any("/@emby/*path", handles.EmbyAPI)
+		g.Any("/@mediabrowser/*path", handles.EmbyAPI)
+		// OpenSubsonic API（自带鉴权与开关判断）
+		g.Any("/@rest/*path", handles.SubsonicAPI)
+	}
 
 	_fs(auth.Group("/fs"))
 	// 媒体库公开 API：与文件浏览一致，允许访客访问（访客仍受自身 base_path/权限限制）
-	mediaPublic := auth.Group("/fs/media", handles.RequireMediaEnabled)
-	mediaPublic.GET("/list", handles.PublicListMedia)
-	mediaPublic.GET("/item/:id", handles.PublicGetMedia)
-	mediaPublic.GET("/albums", handles.PublicListAlbums)
-	mediaPublic.GET("/artists", handles.PublicListArtists)
-	mediaPublic.GET("/album", handles.PublicGetAlbum)
-	mediaPublic.GET("/exif", handles.PublicGetMediaExif)
-	mediaPublic.GET("/folders", handles.PublicListFolders)
-	mediaPublic.GET("/scan_paths", handles.PublicListScanPaths)
-	mediaPublic.GET("/strm", handles.GetMediaStrm)
-	mediaPublic.GET("/stream_url", handles.GetMediaStreamURL)
-	// 播放进度与收藏（与 Emby / Subsonic 共用同一份用户数据）
-	mediaPublic.GET("/userdata", handles.GetMediaUserDataBatch)
-	mediaPublic.GET("/progress", handles.GetMediaProgress)
-	mediaPublic.POST("/progress", handles.SaveMediaProgress)
-	mediaPublic.POST("/favorite", handles.SetMediaFavorite)
-	mediaPublic.GET("/favorites", handles.ListMediaFavoritesAPI)
-	mediaPublic.GET("/resume", handles.ListMediaResumeAPI)
-	// 阅读器批注（登录用户私有数据；访客只读返回空列表，写入直接 403）
-	mediaPublic.GET("/annotations", handles.ListMediaAnnotationsAPI)
-	mediaPublic.POST("/annotations", handles.SyncMediaAnnotationsAPI)
+	if !tesla.Lean {
+		mediaPublic := auth.Group("/fs/media", handles.RequireMediaEnabled)
+		mediaPublic.GET("/list", handles.PublicListMedia)
+		mediaPublic.GET("/item/:id", handles.PublicGetMedia)
+		mediaPublic.GET("/albums", handles.PublicListAlbums)
+		mediaPublic.GET("/artists", handles.PublicListArtists)
+		mediaPublic.GET("/album", handles.PublicGetAlbum)
+		mediaPublic.GET("/exif", handles.PublicGetMediaExif)
+		mediaPublic.GET("/folders", handles.PublicListFolders)
+		mediaPublic.GET("/scan_paths", handles.PublicListScanPaths)
+		mediaPublic.GET("/strm", handles.GetMediaStrm)
+		mediaPublic.GET("/stream_url", handles.GetMediaStreamURL)
+		// 播放进度与收藏（与 Emby / Subsonic 共用同一份用户数据）
+		mediaPublic.GET("/userdata", handles.GetMediaUserDataBatch)
+		mediaPublic.GET("/progress", handles.GetMediaProgress)
+		mediaPublic.POST("/progress", handles.SaveMediaProgress)
+		mediaPublic.POST("/favorite", handles.SetMediaFavorite)
+		mediaPublic.GET("/favorites", handles.ListMediaFavoritesAPI)
+		mediaPublic.GET("/resume", handles.ListMediaResumeAPI)
+		// 阅读器批注（登录用户私有数据；访客只读返回空列表，写入直接 403）
+		mediaPublic.GET("/annotations", handles.ListMediaAnnotationsAPI)
+		mediaPublic.POST("/annotations", handles.SyncMediaAnnotationsAPI)
+	}
 	fsAndShare(api.Group("/fs", middlewares.Auth(true)))
 	_task(auth.Group("/task", middlewares.AuthNotGuest))
-	_sharing(auth.Group("/share", middlewares.AuthNotGuest))
+	if !tesla.Lean {
+		_sharing(auth.Group("/share", middlewares.AuthNotGuest))
+	}
 	admin(auth.Group("/admin", middlewares.AuthAdmin))
 	if flags.Debug || flags.Dev {
 		debug(g.Group("/debug"))
@@ -179,16 +197,18 @@ func admin(g *gin.RouterGroup) {
 	meta.POST("/update", handles.UpdateMeta)
 	meta.POST("/delete", handles.DeleteMeta)
 
-	user := g.Group("/user")
-	user.GET("/list", handles.ListUsers)
-	user.GET("/get", handles.GetUser)
-	user.POST("/create", handles.CreateUser)
-	user.POST("/update", handles.UpdateUser)
-	user.POST("/cancel_2fa", handles.Cancel2FAById)
-	user.POST("/delete", handles.DeleteUser)
-	user.POST("/del_cache", handles.DelUserCache)
-	user.GET("/sshkey/list", handles.ListPublicKeys)
-	user.POST("/sshkey/delete", handles.DeletePublicKey)
+	if !tesla.Lean {
+		user := g.Group("/user")
+		user.GET("/list", handles.ListUsers)
+		user.GET("/get", handles.GetUser)
+		user.POST("/create", handles.CreateUser)
+		user.POST("/update", handles.UpdateUser)
+		user.POST("/cancel_2fa", handles.Cancel2FAById)
+		user.POST("/delete", handles.DeleteUser)
+		user.POST("/del_cache", handles.DelUserCache)
+		user.GET("/sshkey/list", handles.ListPublicKeys)
+		user.POST("/sshkey/delete", handles.DeletePublicKey)
+	}
 
 	storage := g.Group("/storage")
 	storage.GET("/list", handles.ListStorages)
@@ -239,62 +259,66 @@ func admin(g *gin.RouterGroup) {
 	index.POST("/clear", middlewares.SearchIndex, handles.ClearIndex)
 	index.GET("/progress", middlewares.SearchIndex, handles.GetProgress)
 
-	scan := g.Group("/scan")
-	scan.POST("/start", handles.StartManualScan)
-	scan.POST("/stop", handles.StopManualScan)
-	scan.GET("/progress", handles.GetManualScanProgress)
+	if !tesla.Lean {
+		scan := g.Group("/scan")
+		scan.POST("/start", handles.StartManualScan)
+		scan.POST("/stop", handles.StopManualScan)
+		scan.GET("/progress", handles.GetManualScanProgress)
 
-	// 媒体库管理
-	mediaAdmin := g.Group("/media")
-	mediaAdmin.GET("/config/list", handles.ListMediaConfigs)
-	mediaAdmin.POST("/config/save", handles.SaveMediaConfig)
-	mediaAdmin.GET("/items", handles.ListMediaItemsAdmin)
-	mediaAdmin.POST("/items/update", handles.UpdateMediaItemAdmin)
-	mediaAdmin.POST("/items/cover", handles.UploadMediaItemCover)
-	mediaAdmin.POST("/items/delete", handles.DeleteMediaItemAdmin)
-	mediaAdmin.POST("/scan/start", handles.StartMediaScan)
-	mediaAdmin.GET("/scan/progress", handles.GetMediaScanProgress)
-	mediaAdmin.POST("/scrape/start", handles.StartMediaScrape)
-	mediaAdmin.GET("/scrape/stats", handles.GetMediaScrapeStats)
-	mediaAdmin.POST("/clear", handles.ClearMediaDB)
-	mediaAdmin.POST("/clear_scrape", handles.ClearMediaScrape)
-	mediaAdmin.POST("/delete_invalid", handles.DeleteInvalidMedia)
-	// 扫描路径管理
-	mediaAdmin.GET("/scan_paths", handles.ListMediaScanPaths)
-	mediaAdmin.POST("/scan_paths/create", handles.CreateMediaScanPath)
-	mediaAdmin.POST("/scan_paths/update", handles.UpdateMediaScanPath)
-	mediaAdmin.POST("/scan_paths/delete", handles.DeleteMediaScanPath)
-	mediaAdmin.POST("/scan_paths/clear", handles.ClearMediaScanPathDB)
-	// 专辑聚合管理（音乐）
-	mediaAdmin.GET("/albums", handles.ListMediaAlbumsAdmin)
-	mediaAdmin.GET("/album/items", handles.ListMediaAlbumItemsAdmin)
-	mediaAdmin.POST("/album/update", handles.UpdateMediaAlbumAdmin)
-	// 导入 / 导出
-	mediaAdmin.GET("/export", handles.ExportMediaDB)
-	mediaAdmin.POST("/import", handles.ImportMediaDB)
-	// 媒体应用密钥（Subsonic/Emby/MoviePilot 等无交互客户端）
-	mediaAdmin.GET("/appkey/list", handles.ListMediaAppKeys)
-	mediaAdmin.POST("/appkey/create", handles.CreateMediaAppKey)
-	mediaAdmin.POST("/appkey/delete", handles.DeleteMediaAppKey)
-	// STRM 批量生成
-	mediaAdmin.POST("/strm/generate", handles.GenerateMediaStrm)
+		// 媒体库管理
+		mediaAdmin := g.Group("/media")
+		mediaAdmin.GET("/config/list", handles.ListMediaConfigs)
+		mediaAdmin.POST("/config/save", handles.SaveMediaConfig)
+		mediaAdmin.GET("/items", handles.ListMediaItemsAdmin)
+		mediaAdmin.POST("/items/update", handles.UpdateMediaItemAdmin)
+		mediaAdmin.POST("/items/cover", handles.UploadMediaItemCover)
+		mediaAdmin.POST("/items/delete", handles.DeleteMediaItemAdmin)
+		mediaAdmin.POST("/scan/start", handles.StartMediaScan)
+		mediaAdmin.GET("/scan/progress", handles.GetMediaScanProgress)
+		mediaAdmin.POST("/scrape/start", handles.StartMediaScrape)
+		mediaAdmin.GET("/scrape/stats", handles.GetMediaScrapeStats)
+		mediaAdmin.POST("/clear", handles.ClearMediaDB)
+		mediaAdmin.POST("/clear_scrape", handles.ClearMediaScrape)
+		mediaAdmin.POST("/delete_invalid", handles.DeleteInvalidMedia)
+		// 扫描路径管理
+		mediaAdmin.GET("/scan_paths", handles.ListMediaScanPaths)
+		mediaAdmin.POST("/scan_paths/create", handles.CreateMediaScanPath)
+		mediaAdmin.POST("/scan_paths/update", handles.UpdateMediaScanPath)
+		mediaAdmin.POST("/scan_paths/delete", handles.DeleteMediaScanPath)
+		mediaAdmin.POST("/scan_paths/clear", handles.ClearMediaScanPathDB)
+		// 专辑聚合管理（音乐）
+		mediaAdmin.GET("/albums", handles.ListMediaAlbumsAdmin)
+		mediaAdmin.GET("/album/items", handles.ListMediaAlbumItemsAdmin)
+		mediaAdmin.POST("/album/update", handles.UpdateMediaAlbumAdmin)
+		// 导入 / 导出
+		mediaAdmin.GET("/export", handles.ExportMediaDB)
+		mediaAdmin.POST("/import", handles.ImportMediaDB)
+		// 媒体应用密钥（Subsonic/Emby/MoviePilot 等无交互客户端）
+		mediaAdmin.GET("/appkey/list", handles.ListMediaAppKeys)
+		mediaAdmin.POST("/appkey/create", handles.CreateMediaAppKey)
+		mediaAdmin.POST("/appkey/delete", handles.DeleteMediaAppKey)
+		// STRM 批量生成
+		mediaAdmin.POST("/strm/generate", handles.GenerateMediaStrm)
 
-	// 转码管理
-	transcodeAdmin := g.Group("/transcode")
-	transcodeAdmin.GET("/workers", handles.ListTranscodeWorkers)
-	transcodeAdmin.GET("/jobs", handles.ListTranscodeJobs)
-	transcodeAdmin.POST("/cancel", handles.CancelTranscodeJob)
+		// 转码管理
+		transcodeAdmin := g.Group("/transcode")
+		transcodeAdmin.GET("/workers", handles.ListTranscodeWorkers)
+		transcodeAdmin.GET("/jobs", handles.ListTranscodeJobs)
+		transcodeAdmin.POST("/cancel", handles.CancelTranscodeJob)
+	}
 }
 
 func fsAndShare(g *gin.RouterGroup) {
 	g.Any("/list", handles.FsListSplit)
 	g.Any("/get", handles.FsGetSplit)
-	a := g.Group("/archive")
-	a.Any("/meta", handles.FsArchiveMetaSplit)
-	a.Any("/list", handles.FsArchiveListSplit)
+	if !tesla.Lean {
+		a := g.Group("/archive")
+		a.Any("/meta", handles.FsArchiveMetaSplit)
+		a.Any("/list", handles.FsArchiveListSplit)
 
-	// 转码 - 用户态：申请播放
-	g.POST("/transcode/play", handles.RequireMediaEnabled, handles.TranscodePlay)
+		// 转码 - 用户态：申请播放
+		g.POST("/transcode/play", handles.RequireMediaEnabled, handles.TranscodePlay)
+	}
 }
 
 func _fs(g *gin.RouterGroup) {

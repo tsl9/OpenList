@@ -1,3 +1,5 @@
+//go:build !tesla
+
 /*
 Copyright © 2023 NAME HERE <EMAIL ADDRESS>
 */

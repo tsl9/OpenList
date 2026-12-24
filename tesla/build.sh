@@ -60,8 +60,12 @@ build_binary() {
     mkdir -p "$APP_DIR/bin"
     # Tesla MCU2 (Intel Atom) has no AVX and the car ships an old glibc:
     # build fully static for the x86-64-v1 baseline.
+    # Slimmed copies of gin / golang-set (see overlay/gen.py) through a private go.mod.
+    local modfile
+    modfile="$(python3 "$HERE/overlay/gen.py" "$CACHE_DIR/overlay")"
+    # -gcflags=all=-l turns inlining off: ~8% smaller, irrelevant for an I/O bound service.
     (cd "$ROOT" && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 GOAMD64=v1 \
-        go build -trimpath -tags jsoniter,tesla,nomsgpack \
+        go build -modfile "$modfile" -trimpath -tags jsoniter,tesla,nomsgpack -gcflags=all=-l \
         -ldflags "-w -s \
             -X '$pkg.BuiltAt=$built' \
             -X '$pkg.GitAuthor=The OpenList Projects Contributors <noreply@oplist.org>' \
