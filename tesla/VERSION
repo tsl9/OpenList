@@ -1,0 +1,3 @@
+# Upstream versions this Tesla build is based on (sourced by build.sh).
+OPENLIST_VERSION=v4.2.10
+OPENLIST_FRONTEND_VERSION=v4.2.10

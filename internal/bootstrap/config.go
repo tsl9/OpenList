@@ -11,6 +11,7 @@ import (
 	"github.com/OpenListTeam/OpenList/v4/drivers/base"
 	"github.com/OpenListTeam/OpenList/v4/internal/conf"
 	"github.com/OpenListTeam/OpenList/v4/internal/net"
+	"github.com/OpenListTeam/OpenList/v4/internal/tesla"
 	"github.com/OpenListTeam/OpenList/v4/pkg/utils"
 	"github.com/caarlos0/env/v9"
 	"github.com/shirou/gopsutil/v4/mem"
@@ -96,6 +97,16 @@ func InitConfig() {
 	}
 	if !conf.Conf.Force {
 		confFromEnv()
+	}
+	if tesla.Lean {
+		// The lean in-car build has no authentication, so it must never be
+		// reachable from outside the car: loopback HTTP only, no extra servers.
+		conf.Conf.Scheme.Address = "127.0.0.1"
+		conf.Conf.Scheme.HttpsPort = -1
+		conf.Conf.Scheme.UnixFile = ""
+		conf.Conf.S3.Enable = false
+		conf.Conf.FTP.Enable = false
+		conf.Conf.SFTP.Enable = false
 	}
 
 	if conf.Conf.MaxConcurrency > math.MaxInt32 {

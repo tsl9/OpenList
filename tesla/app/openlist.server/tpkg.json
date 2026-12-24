@@ -1,0 +1,61 @@
+{
+  "schema": "tesla-tpkg/v2",
+  "app_id": "openlist.server",
+  "name": "OpenList 网盘服务",
+  "launcher_title_ascii": "OpenList",
+  "summary": "车机常驻的精简版 OpenList：聚合本地 U 盘与国内主流网盘，仅车机本机可访问、无需登录，其他车机应用可直接调用 HTTP API；附带触屏管理面板（启停、端口、存储、日志）。",
+  "category": "tools",
+  "type": "webapp",
+  "surfaces": [
+    "dock",
+    "switch"
+  ],
+  "switch_meta": {
+    "title": "OpenList 网盘服务",
+    "subtitle_on": "后台服务运行中",
+    "subtitle_off": "后台服务已停止（0 占用）",
+    "default_enabled": true
+  },
+  "version": "1.0.0",
+  "min_store_version": "2.9.0",
+  "author": "OpenList Tesla",
+  "glyph": "OL",
+  "color": "linear-gradient(135deg,#1890ff,#3ecbff)",
+  "permission_level": "L4",
+  "permissions": [
+    "net.internet",
+    "vehicle.bridge_9010",
+    "fs.usb_media",
+    "fs.persistent_rw",
+    "host.root_exec",
+    "host.companion_service"
+  ],
+  "runtime": {
+    "allow_in_drive": false,
+    "network_mode": "internet",
+    "allowed_domains": [],
+    "cgroup_memory_mb": 512
+  },
+  "changelog": "v1.0.0 首个版本：基于 OpenList v4.2.10 的精简构建（仅国内网盘驱动、免登录、仅回环监听、无 WebDAV/S3/FTP），支持 Chromium 多网络命名空间监听与触屏管理面板。",
+  "compatibility": {
+    "platforms": [
+      "infoz",
+      "ice"
+    ],
+    "cpuid_dispatched_elf": true,
+    "fw_min": "2024.14",
+    "fw_max": "",
+    "min_chromium": 110,
+    "vehicles": [
+      "3",
+      "y",
+      "s",
+      "x",
+      "ct"
+    ],
+    "orientations": [
+      "landscape",
+      "portrait"
+    ]
+  }
+}

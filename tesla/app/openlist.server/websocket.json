@@ -1,0 +1,10 @@
+{
+    "allowed": [
+        "AppFinishedLoading",
+        "debugLog",
+        "debugWarning",
+        "debugError",
+        "DayModeChanged",
+        "LanguageChanged"
+    ]
+}

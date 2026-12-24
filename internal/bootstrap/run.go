@@ -15,6 +15,7 @@ import (
 	"github.com/OpenListTeam/OpenList/v4/internal/conf"
 	"github.com/OpenListTeam/OpenList/v4/internal/db"
 	"github.com/OpenListTeam/OpenList/v4/internal/fs"
+	"github.com/OpenListTeam/OpenList/v4/internal/tesla"
 	"github.com/OpenListTeam/OpenList/v4/internal/transcode"
 	"github.com/OpenListTeam/OpenList/v4/pkg/utils"
 	"github.com/OpenListTeam/OpenList/v4/server"
@@ -120,6 +121,9 @@ func Start() {
 		fmt.Printf("start HTTP server @ %s\n", httpBase)
 		utils.Log.Infof("start HTTP server @ %s", httpBase)
 		httpSrv = &http.Server{Addr: httpBase, Handler: httpHandler}
+		// On Tesla infotainment also listen inside the Chromium WebApp network
+		// namespaces (no-op unless OPENLIST_TESLA_NETNS is set).
+		tesla.AttachNetns(httpSrv, conf.Conf.Scheme.HttpPort)
 		go func() {
 			httpRunning = true
 			err := httpSrv.ListenAndServe()

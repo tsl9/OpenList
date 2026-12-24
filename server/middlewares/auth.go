@@ -16,6 +16,9 @@ import (
 // if token is empty, set user to guest
 func Auth(allowDisabledGuest bool) func(c *gin.Context) {
 	return func(c *gin.Context) {
+		if leanAdmin(c) {
+			return
+		}
 		token := c.GetHeader("Authorization")
 		if subtle.ConstantTimeCompare([]byte(token), []byte(setting.GetStr(conf.Token))) == 1 {
 			admin, err := op.GetAdmin()
@@ -76,6 +79,9 @@ func Auth(allowDisabledGuest bool) func(c *gin.Context) {
 }
 
 func Authn(c *gin.Context) {
+	if leanAdmin(c) {
+		return
+	}
 	token := c.GetHeader("Authorization")
 	if subtle.ConstantTimeCompare([]byte(token), []byte(setting.GetStr(conf.Token))) == 1 {
 		admin, err := op.GetAdmin()

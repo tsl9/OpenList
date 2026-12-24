@@ -1,0 +1,33 @@
+{
+    "openlist.server": {
+        "title": "OpenList",
+        "url": "http://127.0.0.1:49508/?v=1.0.0",
+        "platforms": [
+            "ice",
+            "infoz",
+            "krk2e"
+        ],
+        "useBrowserDeepLink": false,
+        "allowedUrls": [
+            "^http[s]*://localhost(:[0-9]+)?/.*",
+            "^http[s]*://127\\.0\\.0\\.1(:[0-9]+)?/.*"
+        ],
+        "showLoading": false,
+        "iconImage": "./icon.png",
+        "buttonImage": "",
+        "showInLauncher": true,
+        "appIconIsVisibleExpression": "{true}",
+        "allowInDrive": false,
+        "canMaximizeAppWindow": true,
+        "showAppWindowTopBar": true,
+        "appWindowDefaultOpensToMaximized": false,
+        "appWindowDefaultOpensToWindowed": true,
+        "isBackgroundMainlyDark": true,
+        "appWindowBackgroundColorDefinition": "#0c1118 #0c1118 #0c1118",
+        "verticalOffsetForTopAppWindowBar": 60,
+        "allowedWithBaseConnectivity": true,
+        "zoom": {
+            "default": 0.0
+        }
+    }
+}

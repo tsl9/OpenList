@@ -1,0 +1,183 @@
+#!/bin/bash
+# OpenList companion service for Tesla infotainment (PlaidBox L4).
+#
+# PlaidBox starts this script with `setsid /bin/bash run`, records its PID and
+# restarts it when it dies. The script supervises the real OpenList process:
+# it restarts it after a crash, reacts to commands from backend/helper.sh and
+# publishes a heartbeat plus a service-discovery file for other in-car apps.
+set -uo pipefail
+exec 6>&- 7>&- 8>&- 9>&- 2>/dev/null || true
+export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:${PATH:-}"
+
+APP_ID="openlist.server"
+APP_DIR="${OPENLIST_TESLA_APP_DIR:-/opt/games/usr/appstore/webapps/${APP_ID}}"
+DATA_DIR="${OPENLIST_TESLA_DATA_DIR:-/opt/games/var/Plugin.${APP_ID}}"
+SVC_DIR="${OPENLIST_TESLA_SVC_DIR:-/run/appstore/services/${APP_ID}}"
+SETTINGS="$DATA_DIR/settings.env"
+OL_DATA="$DATA_DIR/data"
+BIN="$SVC_DIR/openlist"
+CMD_FILE="$SVC_DIR/cmd"
+CHILD_PID_FILE="$SVC_DIR/openlist.pid"
+ENDPOINT="$SVC_DIR/endpoint.json"
+HEARTBEAT="$SVC_DIR/heartbeat.json"
+SVC_LOG="${OPENLIST_TESLA_LOG:-/var/log/appstore-svc-${APP_ID}.log}"
+LOG_MAX_BYTES=4194304
+
+mkdir -p "$SVC_DIR" "$DATA_DIR" "$OL_DATA"
+chmod 700 "$DATA_DIR" 2>/dev/null || true
+
+log() { echo "[$APP_ID] $(date '+%F %T') $*"; }
+
+PORT=5244
+load_settings() {
+    PORT=5244
+    local k v
+    if [ -f "$SETTINGS" ]; then
+        while IFS='=' read -r k v; do
+            case "$k" in
+                PORT) [[ "$v" =~ ^[0-9]+$ ]] && [ "$v" -ge 1024 ] && [ "$v" -le 65535 ] && PORT="$v" ;;
+            esac
+        done < "$SETTINGS"
+    fi
+}
+
+# --- OpenList process --------------------------------------------------------
+CHILD=""
+STARTED_AT=0
+FAILS=0
+
+install_binary() {
+    # /opt/games/usr is mounted noexec: run a copy from the tmpfs service dir.
+    local src="$APP_DIR/bin/openlist"
+    if [ ! -f "$src" ]; then
+        log "ERROR: missing binary $src"
+        return 1
+    fi
+    if [ ! -x "$BIN" ] || ! cmp -s "$src" "$BIN"; then
+        cp -f "$src" "$BIN.tmp.$$" && chmod 755 "$BIN.tmp.$$" && mv -f "$BIN.tmp.$$" "$BIN" || return 1
+    fi
+    if ! "$BIN" version >/dev/null 2>&1; then
+        log "ERROR: cannot execute $BIN (xpin/enforce=$(cat /sys/kernel/security/xpin/enforce 2>/dev/null || echo unknown))"
+        return 1
+    fi
+}
+
+child_alive() { [ -n "$CHILD" ] && kill -0 "$CHILD" 2>/dev/null; }
+
+start_child() {
+    load_settings
+    install_binary || return 1
+    log "starting OpenList on 127.0.0.1:${PORT} (data=${OL_DATA})"
+    (
+        cd "$OL_DATA" || exit 1
+        export OPENLIST_HTTP_PORT="$PORT"
+        export OPENLIST_TESLA_NETNS="${OPENLIST_TESLA_NETNS:-auto}"
+        export OPENLIST_TESLA_STATE="$ENDPOINT"
+        exec "$BIN" server --log-std --data "$OL_DATA" </dev/null 2>&1
+    ) &
+    CHILD=$!
+    STARTED_AT="$(date +%s)"
+    echo "$CHILD" > "$CHILD_PID_FILE"
+}
+
+stop_child() {
+    if child_alive; then
+        log "stopping OpenList (pid $CHILD)"
+        kill -TERM "$CHILD" 2>/dev/null || true
+        local i
+        for i in $(seq 1 40); do
+            child_alive || break
+            sleep 0.25
+        done
+        if child_alive; then
+            kill -KILL "$CHILD" 2>/dev/null || true
+        fi
+        wait "$CHILD" 2>/dev/null || true
+    fi
+    CHILD=""
+    rm -f "$CHILD_PID_FILE" "$ENDPOINT"
+}
+
+# The service log lives on tmpfs: keep only its tail once it grows too large.
+trim_log() {
+    [ -f "$SVC_LOG" ] || return 0
+    local sz
+    sz="$(wc -c < "$SVC_LOG" 2>/dev/null || echo 0)"
+    if [ "$sz" -gt "$LOG_MAX_BYTES" ]; then
+        tail -c 1048576 "$SVC_LOG" > "$SVC_DIR/log.trim" 2>/dev/null && cat "$SVC_DIR/log.trim" > "$SVC_LOG"
+        rm -f "$SVC_DIR/log.trim"
+    fi
+}
+
+write_heartbeat() {
+    local alive=false
+    child_alive && alive=true
+    printf '{"ok":true,"app_id":"%s","pid":%d,"openlist_pid":%d,"running":%s,"port":%d,"started_at":%d,"ts":%d}\n' \
+        "$APP_ID" "$$" "${CHILD:-0}" "$alive" "$PORT" "$STARTED_AT" "$(date +%s)" \
+        > "$HEARTBEAT.tmp" && mv -f "$HEARTBEAT.tmp" "$HEARTBEAT"
+}
+
+cleanup() {
+    trap - TERM INT EXIT
+    stop_child
+    rm -f "$HEARTBEAT" "$CMD_FILE" "$ENDPOINT" "$CHILD_PID_FILE"
+    log "service stopped"
+    exit 0
+}
+trap cleanup TERM INT EXIT
+
+log "companion service started (pid=$$ uid=$(id -u))"
+rm -f "$CMD_FILE"
+start_child || true
+write_heartbeat
+
+TICK=0
+NEXT_RETRY=0
+while true; do
+    if [ -f "$CMD_FILE" ]; then
+        act="$(tr -d '\r\n' < "$CMD_FILE" 2>/dev/null || true)"
+        rm -f "$CMD_FILE"
+        case "$act" in
+            restart)
+                log "restart requested"
+                stop_child
+                FAILS=0
+                start_child || true
+                write_heartbeat
+                ;;
+        esac
+    fi
+
+    if ! child_alive; then
+        now="$(date +%s)"
+        if [ -n "$CHILD" ]; then
+            wait "$CHILD" 2>/dev/null
+            rc=$?
+            ran=$((now - STARTED_AT))
+            CHILD=""
+            rm -f "$CHILD_PID_FILE" "$ENDPOINT"
+            if [ "$ran" -ge 60 ]; then FAILS=0; fi
+            FAILS=$((FAILS + 1))
+            delay=$((FAILS * 3))
+            [ "$delay" -gt 30 ] && delay=30
+            NEXT_RETRY=$((now + delay))
+            log "OpenList exited (rc=$rc after ${ran}s), restarting in ${delay}s"
+            write_heartbeat
+        elif [ "$now" -ge "$NEXT_RETRY" ]; then
+            if ! start_child; then
+                FAILS=$((FAILS + 1))
+                NEXT_RETRY=$((now + 15))
+            fi
+            write_heartbeat
+        fi
+    fi
+
+    TICK=$((TICK + 1))
+    if [ $((TICK % 10)) -eq 0 ]; then
+        write_heartbeat
+    fi
+    if [ $((TICK % 240)) -eq 0 ]; then
+        trim_log
+    fi
+    sleep 0.5
+done

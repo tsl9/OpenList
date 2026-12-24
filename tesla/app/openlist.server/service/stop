@@ -1,0 +1,14 @@
+#!/bin/bash
+# Graceful stop hook: PlaidBox runs this before killing the service group.
+exec 6>&- 7>&- 8>&- 9>&- 2>/dev/null || true
+APP_ID="openlist.server"
+SVC_DIR="${OPENLIST_TESLA_SVC_DIR:-/run/appstore/services/${APP_ID}}"
+pid="$(cat "$SVC_DIR/openlist.pid" 2>/dev/null || true)"
+if [[ "$pid" =~ ^[0-9]+$ ]] && kill -0 "$pid" 2>/dev/null; then
+    kill -TERM "$pid" 2>/dev/null || true
+    for _ in $(seq 1 12); do
+        kill -0 "$pid" 2>/dev/null || break
+        sleep 0.25
+    done
+fi
+exit 0

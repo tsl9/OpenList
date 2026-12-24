@@ -1,3 +1,5 @@
+//go:build !tesla
+
 package drivers
 
 import (

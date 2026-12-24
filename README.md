@@ -1,3 +1,7 @@
+> [!NOTE]
+> **本仓库是 OpenList 的特斯拉车机适配版**：精简的后台常驻服务 + 触屏管理面板，
+> 通过 PlaidBox 安装。说明见 [tesla/README.md](tesla/README.md)。以下为上游原始 README。
+
 <div align="center">
   <img src="https://raw.githubusercontent.com/OpenListTeam/Logo/main/logo.svg" width="128" height="128" alt="logo" />
 

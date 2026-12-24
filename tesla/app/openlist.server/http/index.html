@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenList</title>
+<style>
+  :root {
+    --bg: #0c1118; --panel: #151c26; --panel-2: #1c2531; --line: #263140;
+    --text: #eef2f7; --muted: #8b98a9; --accent: #2f9bff; --accent-ink: #06131f;
+    --ok: #35c98a; --warn: #f2b33d; --bad: #ff6b6b; --radius: 18px;
+  }
+  html.day {
+    --bg: #eef1f5; --panel: #ffffff; --panel-2: #f3f5f8; --line: #dde2e9;
+    --text: #17202b; --muted: #617084; --accent: #1479e0; --accent-ink: #ffffff;
+    --ok: #129c63; --warn: #b77a06; --bad: #d63c3c;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--bg); color: var(--text);
+    font: 18px/1.5 "Universal Sans", "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    display: flex; overflow: hidden; user-select: none;
+  }
+  button, input { font: inherit; color: inherit; }
+  .mono { font-family: "DejaVu Sans Mono", "Noto Sans Mono", ui-monospace, Menlo, Consolas, monospace; }
+  .sel { user-select: text; }
+
+  /* ---- navigation rail ---- */
+  nav {
+    width: 200px; flex: none; background: var(--panel); border-right: 1px solid var(--line);
+    display: flex; flex-direction: column; padding: 22px 14px; gap: 8px;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; padding: 4px 8px 20px; }
+  .brand svg { width: 44px; height: 44px; flex: none; }
+  .brand b { font-size: 21px; letter-spacing: .2px; }
+  .brand small { display: block; color: var(--muted); font-size: 13px; line-height: 1.2; }
+  .tab {
+    min-height: 60px; border: 0; border-radius: 14px; background: transparent; color: var(--muted);
+    text-align: left; padding: 0 18px; font-size: 19px; display: flex; align-items: center; gap: 12px;
+  }
+  .tab svg { width: 24px; height: 24px; flex: none; }
+  .tab.on { background: var(--panel-2); color: var(--text); font-weight: 600; }
+  .tab.on svg { color: var(--accent); }
+  nav .foot { margin-top: auto; color: var(--muted); font-size: 13px; padding: 0 8px; word-break: break-all; }
+
+  /* ---- main ---- */
+  main { flex: 1; min-width: 0; overflow-y: auto; padding: 26px 30px 40px; }
+  section { display: none; max-width: 1180px; margin: 0 auto; }
+  section.on { display: block; }
+  h1 { font-size: 26px; margin: 0 0 18px; font-weight: 650; }
+  h2 { font-size: 19px; margin: 0 0 14px; font-weight: 650; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px 24px; margin-bottom: 18px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .grid2 > .card { margin-bottom: 0; }
+  .row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .grow { flex: 1; min-width: 0; }
+  .muted { color: var(--muted); }
+  .small { font-size: 15px; }
+
+  .btn {
+    min-height: 56px; padding: 0 24px; border-radius: 14px; border: 1px solid var(--line);
+    background: var(--panel-2); font-size: 18px; font-weight: 600; white-space: nowrap;
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  .btn:active { transform: scale(.98); filter: brightness(1.15); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .btn.danger { color: var(--bad); }
+  .btn.sm { min-height: 48px; padding: 0 18px; font-size: 16px; }
+  .btn[disabled] { opacity: .4; pointer-events: none; }
+
+  input[type=text], input[type=number], input[type=password] {
+    min-height: 56px; border-radius: 14px; border: 1px solid var(--line); background: var(--bg);
+    padding: 0 16px; font-size: 18px; outline: none; min-width: 0; user-select: text;
+  }
+  input:focus { border-color: var(--accent); }
+
+  /* ---- status hero ---- */
+  .hero { display: flex; align-items: center; gap: 22px; flex-wrap: wrap; }
+  .orb { width: 68px; height: 68px; border-radius: 50%; flex: none; background: var(--panel-2); display: grid; place-items: center; }
+  .orb i { width: 22px; height: 22px; border-radius: 50%; background: var(--muted); }
+  .orb.ok i { background: var(--ok); box-shadow: 0 0 0 8px color-mix(in srgb, var(--ok) 22%, transparent); }
+  .orb.warn i { background: var(--warn); animation: pulse 1.2s infinite; }
+  .orb.bad i { background: var(--bad); }
+  @keyframes pulse { 50% { opacity: .35; } }
+  .hero .state { font-size: 30px; font-weight: 700; line-height: 1.2; }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 22px; }
+  .stat { background: var(--panel-2); border-radius: 14px; padding: 14px 16px; min-width: 0; }
+  .stat span { display: block; color: var(--muted); font-size: 14px; }
+  .stat b { font-size: 21px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+
+  .chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 999px; background: var(--panel-2); font-size: 14px; color: var(--muted); }
+  .chip.ok { color: var(--ok); } .chip.bad { color: var(--bad); } .chip.warn { color: var(--warn); }
+  .kv { display: grid; grid-template-columns: 130px 1fr; gap: 10px 14px; align-items: center; }
+  .kv dt { color: var(--muted); font-size: 16px; }
+  .kv dd { margin: 0; min-width: 0; word-break: break-all; }
+
+  .notice { border-radius: 14px; padding: 14px 16px; background: color-mix(in srgb, var(--warn) 14%, transparent); color: var(--text); margin-bottom: 16px; font-size: 16px; }
+  .notice.bad { background: color-mix(in srgb, var(--bad) 16%, transparent); }
+  .notice b.mono { font-size: 22px; letter-spacing: 1px; }
+
+  /* switch */
+  .sw { width: 76px; height: 44px; border-radius: 999px; border: 0; background: var(--line); position: relative; flex: none; transition: background .15s; }
+  .sw::after { content: ""; position: absolute; top: 5px; left: 5px; width: 34px; height: 34px; border-radius: 50%; background: #fff; transition: transform .15s; }
+  .sw.on { background: var(--accent); }
+  .sw.on::after { transform: translateX(32px); }
+
+  /* storage list */
+  .item { display: flex; align-items: center; gap: 14px; padding: 14px 0; border-top: 1px solid var(--line); }
+  .item:first-of-type { border-top: 0; }
+  .item .name { font-weight: 600; font-size: 19px; word-break: break-all; }
+  .empty { padding: 28px 0; text-align: center; color: var(--muted); }
+
+  pre { margin: 0; white-space: pre-wrap; word-break: break-all; }
+  #logBox { background: var(--bg); border: 1px solid var(--line); border-radius: 14px; padding: 14px; height: calc(100vh - 230px); min-height: 260px; overflow: auto; font-size: 14px; line-height: 1.45; user-select: text; }
+  .code { background: var(--bg); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; font-size: 15px; overflow-x: auto; white-space: pre; user-select: text; }
+
+  /* overlay with the full OpenList web UI */
+  #web { position: fixed; inset: 0; background: var(--bg); display: none; flex-direction: column; z-index: 20; }
+  #web.on { display: flex; }
+  #web header { display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  #web iframe { flex: 1; border: 0; background: #fff; }
+
+  /* dialog + toast */
+  #mask { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: none; place-items: center; z-index: 40; }
+  #mask.on { display: grid; }
+  .dialog { width: min(560px, 90vw); background: var(--panel); border: 1px solid var(--line); border-radius: 22px; padding: 26px; }
+  .dialog p { margin: 0 0 20px; color: var(--muted); }
+  .dialog input { width: 100%; margin-bottom: 20px; }
+  #toast { position: fixed; left: 50%; bottom: 34px; transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 14px 24px; border-radius: 14px; font-weight: 600; opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 60; max-width: 80vw; }
+  #toast.on { opacity: 1; }
+
+  @media (max-width: 1000px) {
+    nav { width: 92px; padding: 18px 10px; }
+    .brand b, .brand small, .tab span, nav .foot { display: none; }
+    .brand { justify-content: center; padding: 4px 0 16px; }
+    .tab { justify-content: center; padding: 0; }
+    .grid2 { grid-template-columns: 1fr; }
+    .stats { grid-template-columns: repeat(2, 1fr); }
+    main { padding: 20px 18px 34px; }
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="brand">
+    <svg viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="12" fill="#1890ff"/><path d="M12 17a3 3 0 0 1 3-3h7l3 3h8a3 3 0 0 1 3 3v11a3 3 0 0 1-3 3H15a3 3 0 0 1-3-3z" fill="#fff"/><path d="M18 26h12M18 30h8" stroke="#1890ff" stroke-width="2.4" stroke-linecap="round"/></svg>
+    <div><b>OpenList</b><small>车机网盘服务</small></div>
+  </div>
+  <button class="tab on" data-tab="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg><span>概览</span></button>
+  <button class="tab" data-tab="storage"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.300 8-3V6"/><path d="M4 12v6c0 1.700 3.600 3 8 3s8-1.300 8-3v-6"/></svg><span>存储</span></button>
+  <button class="tab" data-tab="api"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 7l-5 5 5 5"/><path d="M16 7l5 5-5 5"/><path d="M14 4l-4 16"/></svg><span>接入</span></button>
+  <button class="tab" data-tab="logs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h7M9 8h3"/></svg><span>日志</span></button>
+  <div class="foot" id="navFoot"></div>
+</nav>
+
+<main>
+  <!-- ============================== 概览 ============================== -->
+  <section id="tab-home" class="on">
+    <div id="bridgeWarn" class="notice bad" hidden>未检测到 PlaidBox 桥接接口（appstore-bridge.js）。请在商店中把本应用授权为 <b>L4</b> 后重新打开。</div>
+
+    <div class="card">
+      <div class="hero">
+        <div class="orb" id="orb"><i></i></div>
+        <div class="grow">
+          <div class="state" id="stateText">正在读取状态…</div>
+          <div class="muted" id="stateSub">&nbsp;</div>
+        </div>
+        <div class="row">
+          <button class="btn primary" id="btnOpen" disabled>打开 OpenList</button>
+          <button class="btn" id="btnRestart" disabled>重启</button>
+          <button class="btn" id="btnPower" disabled>启动</button>
+        </div>
+      </div>
+      <div class="stats">
+        <div class="stat"><span>运行时长</span><b id="stUptime">—</b></div>
+        <div class="stat"><span>内存占用</span><b id="stMem">—</b></div>
+        <div class="stat"><span>数据目录</span><b id="stData">—</b></div>
+        <div class="stat"><span>版本</span><b id="stVer">—</b></div>
+      </div>
+    </div>
+
+    <div class="grid2">
+      <div class="card">
+        <h2>访问方式</h2>
+        <dl class="kv" style="margin: 0">
+          <dt>访问范围</dt><dd>仅车机本机（127.0.0.1）</dd>
+          <dt>登录</dt><dd>无需登录，车机内的程序可直接调用</dd>
+          <dt>可达的沙箱</dt><dd id="homeNetns">—</dd>
+        </dl>
+      </div>
+      <div class="card">
+        <h2>监听端口</h2>
+        <div class="row">
+          <input type="number" id="portInput" class="grow mono" inputmode="numeric" min="1024" max="65535">
+          <button class="btn" id="btnPort">保存</button>
+        </div>
+        <p class="small muted" style="margin: 12px 0 0">修改后服务会自动重启，其他应用需要改用新端口。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================== 存储 ============================== -->
+  <section id="tab-storage">
+    <div class="row" style="margin-bottom: 18px">
+      <h1 class="grow" style="margin: 0">存储</h1>
+      <button class="btn sm" id="btnStRefresh">刷新</button>
+      <button class="btn sm primary" id="btnStManage">在 OpenList 中管理</button>
+    </div>
+    <div class="card">
+      <h2>已挂载的存储</h2>
+      <div id="stList"><div class="empty">正在加载…</div></div>
+    </div>
+    <div class="card">
+      <h2>U 盘 / 外接存储</h2>
+      <p class="muted small" style="margin: -6px 0 10px">把插在车上的 U 盘一键挂载为 OpenList 的本地存储。网盘类存储请在 OpenList 管理页中添加。</p>
+      <div id="usbList"><div class="empty">正在检测…</div></div>
+    </div>
+  </section>
+
+  <!-- ============================== 接入 ============================== -->
+  <section id="tab-api">
+    <h1>给其他车机应用调用</h1>
+    <div class="card">
+      <dl class="kv">
+        <dt>HTTP API</dt><dd class="mono sel" id="apiBase">—</dd>
+        <dt>可达的沙箱</dt><dd id="apiNetns">—</dd>
+        <dt>服务发现文件</dt><dd class="mono sel small">/run/appstore/services/openlist.server/endpoint.json</dd>
+      </dl>
+    </div>
+    <div class="card">
+      <h2>在其他 WebApp 中调用</h2>
+      <p class="muted small" style="margin: -6px 0 12px">服务同时监听在各个 Chromium 沙箱的回环地址上，任何车机 WebApp 都可以直接请求，不需要登录或令牌。接口与 OpenList 官方 API 一致（精简版不含 WebDAV / S3 / FTP）。</p>
+      <div class="code mono" id="apiSample"></div>
+    </div>
+  </section>
+
+  <!-- ============================== 日志 ============================== -->
+  <section id="tab-logs">
+    <div class="row" style="margin-bottom: 18px">
+      <h1 class="grow" style="margin: 0">运行日志</h1>
+      <button class="btn sm" id="btnLogClear">清空</button>
+      <button class="btn sm" id="btnLogRefresh">刷新</button>
+    </div>
+    <pre id="logBox" class="mono">正在加载…</pre>
+  </section>
+</main>
+
+<!-- full OpenList web UI -->
+<div id="web">
+  <header>
+    <button class="btn sm" id="btnWebBack">← 返回管理面板</button>
+    <button class="btn sm" id="btnWebReload">刷新</button>
+    <span class="muted small grow mono" id="webUrl"></span>
+  </header>
+  <iframe id="webFrame" title="OpenList" allow="fullscreen; autoplay; clipboard-write" allowfullscreen></iframe>
+</div>
+
+<div id="mask"><div class="dialog">
+  <h2 id="dlgTitle"></h2>
+  <p id="dlgText"></p>
+  <input type="text" id="dlgInput" class="mono" hidden autocomplete="off" autocapitalize="off" spellcheck="false">
+  <div class="row" style="justify-content: flex-end">
+    <button class="btn" id="dlgCancel">取消</button>
+    <button class="btn primary" id="dlgOk">确定</button>
+  </div>
+</div></div>
+<div id="toast"></div>
+
+<script src="./appstore-bridge.js"></script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var bridge = window.TeslaAppStoreBridge;
+  var state = { status: null, busyUntil: 0, tab: 'home', portDirty: false };
+
+  // ------------------------------------------------------------ helpers --
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  var toastTimer = 0;
+  function toast(msg) {
+    var t = $('toast');
+    t.textContent = msg;
+    t.classList.add('on');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.remove('on'); }, 2600);
+  }
+  // Promise-based dialog; resolves to true / the entered text, or null when cancelled.
+  function dialog(opts) {
+    return new Promise(function (resolve) {
+      $('dlgTitle').textContent = opts.title || '';
+      $('dlgText').textContent = opts.text || '';
+      var input = $('dlgInput');
+      input.hidden = !opts.input;
+      input.value = '';
+      input.placeholder = opts.placeholder || '';
+      $('dlgOk').textContent = opts.ok || '确定';
+      $('dlgCancel').hidden = !!opts.alert;
+      $('mask').classList.add('on');
+      if (opts.input) setTimeout(function () { input.focus(); }, 50);
+      function done(v) {
+        $('mask').classList.remove('on');
+        $('dlgOk').onclick = $('dlgCancel').onclick = null;
+        resolve(v);
+      }
+      $('dlgOk').onclick = function () { done(opts.input ? input.value.trim() : true); };
+      $('dlgCancel').onclick = function () { done(null); };
+    });
+  }
+  function fmtDuration(s) {
+    if (!s || s < 0) return '—';
+    var d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
+    if (d) return d + ' 天 ' + h + ' 小时';
+    if (h) return h + ' 小时 ' + m + ' 分';
+    if (m) return m + ' 分钟';
+    return s + ' 秒';
+  }
+
+  // Runs a backend/helper.sh command with root privileges through PlaidBox.
+  async function helper(cmd) {
+    if (!bridge || !bridge.execHost) throw new Error('PlaidBox 桥接不可用');
+    var r = await bridge.execHost(null, cmd);
+    if (!r || typeof r.stdout !== 'string') throw new Error((r && (r.message || r.raw)) || '桥接调用失败');
+    var out = r.stdout.trim();
+    var data;
+    try { data = JSON.parse(out.slice(out.indexOf('{'))); }
+    catch (e) { throw new Error(out.slice(0, 200) || ('helper 退出码 ' + r.exit_code)); }
+    if (!data.ok) throw new Error(data.message || '操作失败');
+    return data;
+  }
+  async function run(cmd, okMsg) {
+    try {
+      var d = await helper(cmd);
+      if (okMsg !== false) toast(okMsg || d.message || '已完成');
+      return d;
+    } catch (e) {
+      toast(e.message);
+      return null;
+    }
+  }
+
+  // OpenList's own HTTP API. The lean build has no login: every local caller is admin.
+  async function api(path, body) {
+    var s = state.status;
+    if (!s || !s.running) throw new Error('服务未运行');
+    var res = await fetch(s.base_url + path, {
+      method: body === undefined ? 'GET' : 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body)
+    });
+    var j = await res.json();
+    if (j.code !== 200) throw new Error(j.message || ('HTTP ' + res.status));
+    return j.data;
+  }
+
+  // -------------------------------------------------------------- status --
+  function render() {
+    var s = state.status;
+    if (!s) return;
+    var busy = Date.now() < state.busyUntil;
+    var orb = $('orb'), text, sub, cls;
+    if (s.running && s.http_ok) {
+      cls = 'ok'; text = '运行中';
+      sub = '仅车机本机可访问 · 127.0.0.1:' + s.port;
+    } else if (s.running || (s.enabled && s.supervisor) || busy) {
+      cls = 'warn'; text = s.enabled === false && busy ? '正在停止…' : '正在启动…';
+      sub = '请稍候';
+    } else if (s.enabled) {
+      cls = 'bad'; text = '未运行';
+      sub = '后台服务没有启动，点击右侧“启动”';
+    } else {
+      cls = ''; text = '已停止';
+      sub = '后台服务已关闭，不占用任何资源';
+    }
+    orb.className = 'orb ' + cls;
+    $('stateText').textContent = text;
+    $('stateSub').textContent = sub;
+
+    var up = s.running && s.http_ok;
+    $('btnOpen').disabled = !up;
+    $('btnRestart').disabled = !s.supervisor || busy;
+    var power = $('btnPower');
+    power.disabled = busy;
+    var on = s.enabled && s.supervisor;
+    power.textContent = on ? '停止' : '启动';
+    power.className = 'btn' + (on ? ' danger' : ' primary');
+
+    $('stUptime').textContent = s.running ? fmtDuration(s.uptime_s) : '—';
+    $('stMem').textContent = s.running ? (s.rss_mb + ' MB') : '—';
+    $('stData').textContent = (s.data_mb || 0) + ' MB';
+    $('stVer').textContent = s.version || '—';
+    $('navFoot').textContent = s.version || '';
+
+    if (!state.portDirty && document.activeElement !== $('portInput')) $('portInput').value = s.port;
+    // "接入" tab
+    $('apiBase').textContent = s.base_url;
+    var ns = s.netns || [];
+    $('homeNetns').innerHTML = $('apiNetns').innerHTML = up
+      ? '<span class="chip ok">宿主机</span> ' + ns.map(function (n) { return '<span class="chip ok">' + esc(n) + '</span>'; }).join(' ') +
+        (ns.length ? '' : ' <span class="chip warn">未发现 Chromium 沙箱</span>')
+      : '<span class="chip">服务未运行</span>';
+    $('apiSample').textContent =
+      '// 列出目录（OpenList 官方 API）\n' +
+      'const r = await fetch("' + s.base_url + '/api/fs/list", {\n' +
+      '  method: "POST",\n' +
+      '  headers: { "Content-Type": "application/json" },\n' +
+      '  body: JSON.stringify({ path: "/" })\n' +
+      '});\n' +
+      'const { data } = await r.json();\n\n' +
+      '// 取得文件直链后交给 <video> / <audio> 播放\n' +
+      'const f = await (await fetch("' + s.base_url + '/api/fs/get", { /* 同上, body: { path } */ })).json();\n' +
+      'video.src = f.data.raw_url;';
+  }
+
+  var polling = false;
+  async function poll() {
+    if (polling || document.hidden) return;
+    polling = true;
+    try {
+      state.status = await helper('status');
+      $('bridgeWarn').hidden = true;
+      render();
+    } catch (e) {
+      if (!bridge) $('bridgeWarn').hidden = false;
+      $('stateText').textContent = '无法读取状态';
+      $('stateSub').textContent = e.message;
+      $('orb').className = 'orb bad';
+    }
+    polling = false;
+  }
+  function markBusy(ms) {
+    state.busyUntil = Date.now() + ms;
+    render();
+    setTimeout(poll, 800);
+    setTimeout(function () { poll(); render(); }, ms + 100);
+  }
+
+  // ------------------------------------------------------------- actions --
+  $('btnPower').onclick = async function () {
+    var s = state.status;
+    if (!s) return;
+    if (s.enabled && s.supervisor) {
+      var ok = await dialog({ title: '停止 OpenList？', text: '停止后其他车机应用将无法访问网盘，重启车机后也不会自动启动。', ok: '停止' });
+      if (!ok) return;
+      if (await run('stop')) { s.enabled = false; markBusy(5000); }
+    } else if (await run('start')) { s.enabled = true; markBusy(8000); }
+  };
+  $('btnRestart').onclick = async function () {
+    if (await run('restart')) markBusy(6000);
+  };
+  $('portInput').oninput = function () { state.portDirty = true; };
+  $('btnPort').onclick = async function () {
+    var p = parseInt($('portInput').value, 10);
+    if (!(p >= 1024 && p <= 65535)) { toast('端口必须在 1024 - 65535 之间'); return; }
+    if (state.status && p === state.status.port) { state.portDirty = false; toast('端口未变化'); return; }
+    if (await run('set-port ' + p)) { state.portDirty = false; markBusy(6000); }
+  };
+  // --------------------------------------------------------------- web UI --
+  function openWeb(path) {
+    var s = state.status;
+    if (!s || !s.running) { toast('服务未运行'); return; }
+    var url = s.base_url + (path || '/');
+    $('webUrl').textContent = url;
+    $('webFrame').src = url;
+    $('web').classList.add('on');
+  }
+  $('btnOpen').onclick = function () { openWeb('/'); };
+  $('btnStManage').onclick = function () { openWeb('/@manage/storages'); };
+  $('btnWebBack').onclick = function () {
+    $('web').classList.remove('on');
+    $('webFrame').src = 'about:blank';
+    if (state.tab === 'storage') loadStorages();
+  };
+  $('btnWebReload').onclick = function () { var f = $('webFrame'); var u = f.src; f.src = 'about:blank'; setTimeout(function () { f.src = u; }, 60); };
+
+  // -------------------------------------------------------------- storage --
+  var STATUS_TEXT = { work: '正常', disabled: '已停用' };
+  async function loadStorages() {
+    var box = $('stList');
+    try {
+      var data = await api('/api/admin/storage/list');
+      var list = (data && data.content) || [];
+      state.storages = list;
+      if (!list.length) {
+        box.innerHTML = '<div class="empty">还没有添加任何存储。<br>点击右上角“在 OpenList 中管理”添加网盘，或在下方挂载 U 盘。</div>';
+      } else {
+        box.innerHTML = list.map(function (st) {
+          var okSt = st.status === 'work';
+          var cls = st.disabled ? '' : (okSt ? 'ok' : 'bad');
+          var label = st.disabled ? '已停用' : (STATUS_TEXT[st.status] || st.status);
+          return '<div class="item"><div class="grow"><div class="name">' + esc(st.mount_path) + '</div>' +
+            '<div class="small muted">' + esc(st.driver) + (st.remark ? ' · ' + esc(st.remark) : '') + '</div>' +
+            (!st.disabled && !okSt ? '<div class="small" style="color:var(--bad)">' + esc(st.status) + '</div>' : '') +
+            '</div><span class="chip ' + cls + '">' + esc(okSt || st.disabled ? label : '异常') + '</span>' +
+            '<button class="btn sm" data-st="' + st.id + '" data-act="' + (st.disabled ? 'enable' : 'disable') + '">' + (st.disabled ? '启用' : '停用') + '</button></div>';
+        }).join('');
+      }
+    } catch (e) {
+      box.innerHTML = '<div class="empty">' + esc(e.message) + '</div>';
+    }
+    loadUsb();
+  }
+  $('stList').onclick = async function (ev) {
+    var b = ev.target.closest('button[data-st]');
+    if (!b) return;
+    b.disabled = true;
+    try {
+      await api('/api/admin/storage/' + b.dataset.act + '?id=' + b.dataset.st, {});
+      toast(b.dataset.act === 'enable' ? '已启用' : '已停用');
+    } catch (e) { toast(e.message); }
+    loadStorages();
+  };
+  async function loadUsb() {
+    var box = $('usbList');
+    try {
+      var d = await helper('usb');
+      var mounted = {};
+      (state.storages || []).forEach(function (st) {
+        try { mounted[JSON.parse(st.addition).root_folder_path] = st.mount_path; } catch (e) {}
+      });
+      if (!d.mounts.length) { box.innerHTML = '<div class="empty">没有检测到 U 盘</div>'; return; }
+      box.innerHTML = d.mounts.map(function (mp) {
+        var done = mounted[mp];
+        return '<div class="item"><div class="grow"><div class="name mono">' + esc(mp) + '</div>' +
+          (done ? '<div class="small muted">已挂载为 ' + esc(done) + '</div>' : '') + '</div>' +
+          (done ? '<span class="chip ok">已添加</span>' : '<button class="btn sm primary" data-usb="' + esc(mp) + '">挂载到 OpenList</button>') + '</div>';
+      }).join('');
+    } catch (e) {
+      box.innerHTML = '<div class="empty">' + esc(e.message) + '</div>';
+    }
+  }
+  $('usbList').onclick = async function (ev) {
+    var b = ev.target.closest('button[data-usb]');
+    if (!b) return;
+    var mp = b.dataset.usb;
+    var name = mp.split('/').filter(Boolean).pop() || 'usb';
+    var used = (state.storages || []).map(function (s) { return s.mount_path; });
+    var mount = '/USB', n = 1;
+    if (!/^(usb|media)$/i.test(name)) mount = '/USB-' + name;
+    while (used.indexOf(mount) >= 0) mount = '/USB-' + (++n);
+    b.disabled = true;
+    try {
+      await api('/api/admin/storage/create', {
+        mount_path: mount, driver: 'Local', order: 0, remark: 'Tesla USB', cache_expiration: 0,
+        addition: JSON.stringify({ root_folder_path: mp, thumbnail: false, show_hidden: false })
+      });
+      toast('已挂载为 ' + mount);
+    } catch (e) { toast(e.message); }
+    loadStorages();
+  };
+  $('btnStRefresh').onclick = loadStorages;
+
+  // ----------------------------------------------------------------- logs --
+  async function loadLogs() {
+    var box = $('logBox');
+    try {
+      var d = await helper('logs 300');
+      box.textContent = d.text || '（暂无日志）';
+      box.scrollTop = box.scrollHeight;
+    } catch (e) { box.textContent = e.message; }
+  }
+  $('btnLogRefresh').onclick = loadLogs;
+  $('btnLogClear').onclick = async function () { if (await run('clear-logs', '日志已清空')) loadLogs(); };
+
+  // ----------------------------------------------------------------- tabs --
+  Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (btn) {
+    btn.onclick = function () {
+      state.tab = btn.dataset.tab;
+      Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (b) { b.classList.toggle('on', b === btn); });
+      Array.prototype.forEach.call(document.querySelectorAll('section'), function (s) { s.classList.toggle('on', s.id === 'tab-' + state.tab); });
+      if (state.tab === 'storage') loadStorages();
+      if (state.tab === 'logs') loadLogs();
+      document.querySelector('main').scrollTop = 0;
+    };
+  });
+
+  // ---------------------------------------------------------------- theme --
+  function setDay(day) { document.documentElement.classList.toggle('day', !!day); }
+  async function initTheme() {
+    try {
+      var t = bridge && bridge.getTheme && await bridge.getTheme();
+      if (t && t.ui_theme) setDay(t.ui_theme.effective_theme === 'day');
+    } catch (e) {}
+    // Follow the car's day/night switch live through the stock vehicle bus.
+    try {
+      var ws = new WebSocket('ws://localhost:9010');
+      ws.onopen = function () { ws.send(JSON.stringify({ method: 'AppFinishedLoading', params: {} })); };
+      ws.onmessage = function (ev) {
+        try {
+          var m = JSON.parse(ev.data);
+          if (m && m.method === 'DayModeChanged' && m.params) setDay(m.params.mode === 'day');
+        } catch (e) {}
+      };
+      ws.onerror = function () {};
+    } catch (e) {}
+  }
+
+  if (!bridge) $('bridgeWarn').hidden = false;
+  initTheme();
+  poll();
+  setInterval(poll, 4000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) poll(); });
+})();
+</script>
+</body>
+</html>

@@ -1,3 +1,5 @@
+//go:build !tesla
+
 package offline_download
 
 import (

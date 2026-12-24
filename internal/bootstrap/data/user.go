@@ -8,6 +8,7 @@ import (
 	"github.com/OpenListTeam/OpenList/v4/internal/db"
 	"github.com/OpenListTeam/OpenList/v4/internal/model"
 	"github.com/OpenListTeam/OpenList/v4/internal/op"
+	"github.com/OpenListTeam/OpenList/v4/internal/tesla"
 	"github.com/OpenListTeam/OpenList/v4/pkg/utils"
 	"github.com/OpenListTeam/OpenList/v4/pkg/utils/random"
 	"github.com/pkg/errors"
@@ -31,6 +32,9 @@ func initAdmin() {
 				adminPassword = "admin"
 			} else if len(envpass) > 0 {
 				adminPassword = envpass
+			} else if tesla.Lean {
+				// no login in the lean in-car build: the account only has to exist
+				adminPassword = random.String(24)
 			} else {
 				// 未初始化：不自动创建管理员，等待 Web 安装向导。
 				return
