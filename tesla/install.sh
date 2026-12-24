@@ -79,7 +79,7 @@ while [ $# -gt 0 ]; do
     esac
 done
 
-say()  { printf '\033[36m==>\033[0m %s\n' "$*"; }
+say()  { printf '\033[36m==>\033[0m %s\n' "$*" >&2; }
 warn() { printf '\033[33m[!]\033[0m %s\n' "$*" >&2; }
 die()  { printf '\033[31m[x]\033[0m %s\n' "$*" >&2; exit 1; }
 
