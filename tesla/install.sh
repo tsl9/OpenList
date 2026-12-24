@@ -40,7 +40,7 @@ SV_BIN="${OL_TESLA_SV:-sv}"
 GET_DV="${OL_TESLA_GET_DV:-/usr/local/bin/get-local-dv}"
 SV_RUN_DIR="${OL_TESLA_SV_RUN_DIR:-/etc/sv}"
 BRIDGE_PORT="${OL_TESLA_BRIDGE_PORT:-5245}"
-DEFAULT_URL="https://github.com/tsl9/OpenList/releases/download/tesla-v${PKG_VERSION}"
+DEFAULT_URL="https://raw.githubusercontent.com/tsl9/OpenList/main/tesla/dist"
 
 # --- options ----------------------------------------------------------------
 MODE="install"
