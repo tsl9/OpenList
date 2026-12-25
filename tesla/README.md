@@ -13,28 +13,27 @@
 | 一键安装 | `install.sh` | 自包含安装脚本：下载、叠加 WebApp 目录（应用栏加图标）、启动服务、重启 QtCar；可卸载还原。不依赖 PlaidBox、不需要固件偏移量 |
 | 后台服务 | `app/openlist.server/service/run` | 伴生服务。守护 OpenList 进程，崩溃自动拉起，写心跳和服务发现文件；非 PlaidBox 环境下顺带拉起管理面板桥接 |
 | 精简版 OpenList | `go build -tags tesla` | 见下方「精简了什么」 |
-| 管理面板 | `app/openlist.server/http/index.html` | 应用栏图标打开的 WebApp（行驶中也可打开）：播放视频 / 音频、媒体库与 Emby、启停 / 重启、改端口、添加 / 编辑 / 启停 / 删除存储、一键挂载 U 盘、从 U 盘导入存储配置、浏览文件、看日志 |
+| 管理面板 | `app/openlist.server/http/index.html` | 应用栏图标打开的 WebApp（行驶中也可打开）：播放视频 / 音频、启停 / 重启、改端口、添加 / 编辑 / 启停 / 删除存储、一键挂载 U 盘、从 U 盘导入存储配置、浏览文件、看日志 |
 | 管理桥接 | `openlist tesla-bridge`（`cmd/tesla_bridge.go`） | 独立安装时给管理面板提供 `execHost` 的轻量 HTTP 桥接（只允许调用 `helper.sh` 子命令，仅车机本机可达）；装了 PlaidBox 则改用其桥接 |
 | 特权脚本 | `app/openlist.server/backend/helper.sh` | 管理面板经桥接调用；同时接入 PlaidBox 顶栏「快捷开关」 |
 
 ### 精简了什么（相对官方 OpenList）
 
 - **存储驱动**：只保留本地磁盘（U 盘）和国内网盘：115 / 115 Open、123 Open、139 移动云盘、
-  天翼云盘（189 / 189PC）、阿里云盘 Open、百度网盘、夸克 / UC / 夸克 Open、迅雷、微云。
+  天翼云盘（189 / 189PC）、阿里云盘 Open、百度网盘、夸克 / UC / 夸克 Open、迅雷、微云；
+  另有 **Emby** 驱动，用来把第三方 Emby 服务器的片库挂载成一个存储。
   想增删，改 [`drivers/all_tesla.go`](../drivers/all_tesla.go) 一个文件即可。
 - **没有登录和密码保护**：所有请求都以内置管理员身份执行，不需要账号、令牌；通行密钥（WebAuthn）、
   SSO、LDAP、两步验证、用户管理等接口都不注册。
 - **只允许车机本机访问**：强制只监听 `127.0.0.1`（配置文件和环境变量都改不了），HTTPS / HTTP3 / Unix Socket 关闭。
-- **去掉 WebDAV、S3、FTP、SFTP** 服务端，以及 Subsonic 接口、转码、分享、压缩包浏览、MCP。
-- **保留媒体库和 Emby 兼容接口**：地址 `http://127.0.0.1:5244/@emby`，用户名密码随便填（都以管理员登录）。
-  在管理面板“媒体库”页添加目录并扫描后，支持 Emby 协议的车机播放器即可读取片库。刮削默认关闭。
+- **去掉 WebDAV、S3、FTP、SFTP** 服务端，以及媒体库、Emby / Subsonic 服务端接口、转码、分享、压缩包浏览、MCP。
 - **不内嵌官方网页前端**（约 70 MB）：存储的增删改都在管理面板里完成，表单按各驱动自己的字段定义自动生成。
 - **去掉的零散功能**：迅雷上传新文件（秒传仍可用）、本地视频截图缩略图、PDF 封面渲染、
   MySQL / PostgreSQL、命令行里的 `storage` 交互界面和 `crypt` 工具、pprof 调试接口。
 - **依赖瘦身**：gin 框架自带但用不到的 HTTP/3、BSON、YAML、TOML、ProtoBuf、msgpack 编解码在编译时换成空壳
   （[`overlay/gen.py`](overlay/gen.py)，不改仓库的 `go.mod`）；编译时关闭内联。
 
-体积：二进制 163 MB → **26 MB**，安装包 57 MB → **约 9 MB**。
+体积：二进制 163 MB → **25 MB**，安装包 57 MB → **约 9 MB**。
 
 剩下的 25 MB 里，纯 Go 的 SQLite 引擎约占 6 MB，其余主要是 Go 运行时、TLS / HTTP 协议栈和 gin / gorm 框架；
 只用这几样写一个空程序就有 22 MB，所以再靠删功能已经压不下去多少。
@@ -135,11 +134,11 @@ curl -fsSL https://raw.githubusercontent.com/tsl9/OpenList/main/tesla/install.sh
 ### SSH 侧载（开发迭代）
 
 ```bash
-scp -O tesla/out/openlist.server-1.0.3.tpkg.tar.gz tesla/install.sh root@<车机IP>:/tmp/
+scp -O tesla/out/openlist.server-1.0.4.tpkg.tar.gz tesla/install.sh root@<车机IP>:/tmp/
 ```
 
 ```bash
-ssh root@<车机IP> 'bash /tmp/install.sh --pkg /tmp/openlist.server-1.0.3.tpkg.tar.gz'
+ssh root@<车机IP> 'bash /tmp/install.sh --pkg /tmp/openlist.server-1.0.4.tpkg.tar.gz'
 ```
 
 排错日志：`/var/log/openlist-tesla.log`（管理面板“日志”页同样内容）。

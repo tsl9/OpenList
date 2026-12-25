@@ -3,7 +3,8 @@
 package drivers
 
 // Storage drivers compiled into the lean Tesla build: local disk (USB sticks)
-// plus the mainstream mainland-China cloud drives. Add or remove a line here
+// plus the mainstream mainland-China cloud drives and third-party Emby
+// servers. Add or remove a line here
 // to change what the in-car build supports.
 import (
 	_ "github.com/OpenListTeam/OpenList/v4/drivers/115"
@@ -14,6 +15,7 @@ import (
 	_ "github.com/OpenListTeam/OpenList/v4/drivers/189pc"
 	_ "github.com/OpenListTeam/OpenList/v4/drivers/aliyundrive_open"
 	_ "github.com/OpenListTeam/OpenList/v4/drivers/baidu_netdisk"
+	_ "github.com/OpenListTeam/OpenList/v4/drivers/emby"
 	_ "github.com/OpenListTeam/OpenList/v4/drivers/local"
 	_ "github.com/OpenListTeam/OpenList/v4/drivers/quark_open"
 	_ "github.com/OpenListTeam/OpenList/v4/drivers/quark_uc"

@@ -3,7 +3,7 @@
   "app_id": "openlist.server",
   "name": "OpenList 网盘服务",
   "launcher_title_ascii": "OpenList",
-  "summary": "车机常驻的精简版 OpenList：聚合本地 U 盘与国内主流网盘，仅车机本机可访问、无需登录，其他车机应用可直接调用 HTTP API；附带触屏管理面板（启停、端口、存储管理、文件浏览、日志）。",
+  "summary": "车机常驻的精简版 OpenList：聚合本地 U 盘、国内主流网盘和第三方 Emby 服务器，仅车机本机可访问、无需登录，其他车机应用可直接调用 HTTP API；附带触屏管理面板（启停、端口、存储管理、文件浏览、日志）。",
   "category": "tools",
   "type": "webapp",
   "surfaces": [
@@ -16,7 +16,7 @@
     "subtitle_off": "后台服务已停止（0 占用）",
     "default_enabled": true
   },
-  "version": "1.0.3",
+  "version": "1.0.4",
   "min_store_version": "2.9.0",
   "author": "OpenList Tesla",
   "glyph": "OL",
@@ -37,7 +37,7 @@
     "allowed_domains": [],
     "cgroup_memory_mb": 512
   },
-  "changelog": "v1.0.3 去掉自带的全屏按钮（播放器控件里已有）。v1.0.2 行驶中可打开；恢复 Emby 兼容接口和媒体库。",
+  "changelog": "v1.0.4 新增 Emby 存储驱动，可接入第三方 Emby 服务器；去掉内置的 Emby 服务端和媒体库页。v1.0.2 行驶中可打开。",
   "compatibility": {
     "platforms": [
       "infoz",

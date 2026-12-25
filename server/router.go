@@ -122,10 +122,12 @@ func Init(e *gin.Engine) {
 	// no need auth
 	public := api.Group("/public")
 	public.Any("/settings", handles.PublicSettings)
-	public.GET("/media_status", handles.PublicMediaStatus)
-	// 封面代理与本地缩略图（媒体库页面使用，免鉴权）
-	public.GET("/media/proxy", handles.PublicMediaProxy)
-	public.GET("/media/thumb", handles.PublicMediaThumb)
+	if !tesla.Lean {
+		public.GET("/media_status", handles.PublicMediaStatus)
+		// 封面代理与本地缩略图（媒体库页面使用，免鉴权）
+		public.GET("/media/proxy", handles.PublicMediaProxy)
+		public.GET("/media/thumb", handles.PublicMediaThumb)
+	}
 	public.Any("/offline_download_tools", handles.OfflineDownloadTools)
 	public.Any("/archive_extensions", handles.ArchiveExtensions)
 	public.Any("/init_status", handles.InitStatus)
@@ -139,13 +141,11 @@ func Init(e *gin.Engine) {
 		transcodeWorker.POST("/claim", handles.WorkerClaim)
 		transcodeWorker.PUT("/segment", handles.WorkerSegmentUpload)
 		transcodeWorker.POST("/job/finish", handles.WorkerJobFinish)
-	}
 
-	// Emby 兼容 API（自带鉴权与开关判断，路径大小写由 handler 归一化）
-	// 使用 @ 前缀，避免与用户自己创建的 /emby、/rest 目录冲突
-	g.Any("/@emby/*path", handles.EmbyAPI)
-	g.Any("/@mediabrowser/*path", handles.EmbyAPI)
-	if !tesla.Lean {
+		// Emby 兼容 API（自带鉴权与开关判断，路径大小写由 handler 归一化）
+		// 使用 @ 前缀，避免与用户自己创建的 /emby、/rest 目录冲突
+		g.Any("/@emby/*path", handles.EmbyAPI)
+		g.Any("/@mediabrowser/*path", handles.EmbyAPI)
 		// OpenSubsonic API（自带鉴权与开关判断）
 		g.Any("/@rest/*path", handles.SubsonicAPI)
 	}
@@ -264,44 +264,42 @@ func admin(g *gin.RouterGroup) {
 		scan.POST("/start", handles.StartManualScan)
 		scan.POST("/stop", handles.StopManualScan)
 		scan.GET("/progress", handles.GetManualScanProgress)
-	}
 
-	// 媒体库管理
-	mediaAdmin := g.Group("/media")
-	mediaAdmin.GET("/config/list", handles.ListMediaConfigs)
-	mediaAdmin.POST("/config/save", handles.SaveMediaConfig)
-	mediaAdmin.GET("/items", handles.ListMediaItemsAdmin)
-	mediaAdmin.POST("/items/update", handles.UpdateMediaItemAdmin)
-	mediaAdmin.POST("/items/cover", handles.UploadMediaItemCover)
-	mediaAdmin.POST("/items/delete", handles.DeleteMediaItemAdmin)
-	mediaAdmin.POST("/scan/start", handles.StartMediaScan)
-	mediaAdmin.GET("/scan/progress", handles.GetMediaScanProgress)
-	mediaAdmin.POST("/scrape/start", handles.StartMediaScrape)
-	mediaAdmin.GET("/scrape/stats", handles.GetMediaScrapeStats)
-	mediaAdmin.POST("/clear", handles.ClearMediaDB)
-	mediaAdmin.POST("/clear_scrape", handles.ClearMediaScrape)
-	mediaAdmin.POST("/delete_invalid", handles.DeleteInvalidMedia)
-	// 扫描路径管理
-	mediaAdmin.GET("/scan_paths", handles.ListMediaScanPaths)
-	mediaAdmin.POST("/scan_paths/create", handles.CreateMediaScanPath)
-	mediaAdmin.POST("/scan_paths/update", handles.UpdateMediaScanPath)
-	mediaAdmin.POST("/scan_paths/delete", handles.DeleteMediaScanPath)
-	mediaAdmin.POST("/scan_paths/clear", handles.ClearMediaScanPathDB)
-	// 专辑聚合管理（音乐）
-	mediaAdmin.GET("/albums", handles.ListMediaAlbumsAdmin)
-	mediaAdmin.GET("/album/items", handles.ListMediaAlbumItemsAdmin)
-	mediaAdmin.POST("/album/update", handles.UpdateMediaAlbumAdmin)
-	// 导入 / 导出
-	mediaAdmin.GET("/export", handles.ExportMediaDB)
-	mediaAdmin.POST("/import", handles.ImportMediaDB)
-	// 媒体应用密钥（Subsonic/Emby/MoviePilot 等无交互客户端）
-	mediaAdmin.GET("/appkey/list", handles.ListMediaAppKeys)
-	mediaAdmin.POST("/appkey/create", handles.CreateMediaAppKey)
-	mediaAdmin.POST("/appkey/delete", handles.DeleteMediaAppKey)
-	// STRM 批量生成
-	mediaAdmin.POST("/strm/generate", handles.GenerateMediaStrm)
+		// 媒体库管理
+		mediaAdmin := g.Group("/media")
+		mediaAdmin.GET("/config/list", handles.ListMediaConfigs)
+		mediaAdmin.POST("/config/save", handles.SaveMediaConfig)
+		mediaAdmin.GET("/items", handles.ListMediaItemsAdmin)
+		mediaAdmin.POST("/items/update", handles.UpdateMediaItemAdmin)
+		mediaAdmin.POST("/items/cover", handles.UploadMediaItemCover)
+		mediaAdmin.POST("/items/delete", handles.DeleteMediaItemAdmin)
+		mediaAdmin.POST("/scan/start", handles.StartMediaScan)
+		mediaAdmin.GET("/scan/progress", handles.GetMediaScanProgress)
+		mediaAdmin.POST("/scrape/start", handles.StartMediaScrape)
+		mediaAdmin.GET("/scrape/stats", handles.GetMediaScrapeStats)
+		mediaAdmin.POST("/clear", handles.ClearMediaDB)
+		mediaAdmin.POST("/clear_scrape", handles.ClearMediaScrape)
+		mediaAdmin.POST("/delete_invalid", handles.DeleteInvalidMedia)
+		// 扫描路径管理
+		mediaAdmin.GET("/scan_paths", handles.ListMediaScanPaths)
+		mediaAdmin.POST("/scan_paths/create", handles.CreateMediaScanPath)
+		mediaAdmin.POST("/scan_paths/update", handles.UpdateMediaScanPath)
+		mediaAdmin.POST("/scan_paths/delete", handles.DeleteMediaScanPath)
+		mediaAdmin.POST("/scan_paths/clear", handles.ClearMediaScanPathDB)
+		// 专辑聚合管理（音乐）
+		mediaAdmin.GET("/albums", handles.ListMediaAlbumsAdmin)
+		mediaAdmin.GET("/album/items", handles.ListMediaAlbumItemsAdmin)
+		mediaAdmin.POST("/album/update", handles.UpdateMediaAlbumAdmin)
+		// 导入 / 导出
+		mediaAdmin.GET("/export", handles.ExportMediaDB)
+		mediaAdmin.POST("/import", handles.ImportMediaDB)
+		// 媒体应用密钥（Subsonic/Emby/MoviePilot 等无交互客户端）
+		mediaAdmin.GET("/appkey/list", handles.ListMediaAppKeys)
+		mediaAdmin.POST("/appkey/create", handles.CreateMediaAppKey)
+		mediaAdmin.POST("/appkey/delete", handles.DeleteMediaAppKey)
+		// STRM 批量生成
+		mediaAdmin.POST("/strm/generate", handles.GenerateMediaStrm)
 
-	if !tesla.Lean {
 		// 转码管理
 		transcodeAdmin := g.Group("/transcode")
 		transcodeAdmin.GET("/workers", handles.ListTranscodeWorkers)
