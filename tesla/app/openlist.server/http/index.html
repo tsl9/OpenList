@@ -146,6 +146,11 @@
   .file[data-file]:active, .file.dir:active { background: var(--panel-2); }
   #sheet.wide #sheetBody { padding: 14px; }
   #sheet.wide #sheetBody > div { max-width: none; }
+  #btnFsExit { display: none; position: fixed; top: 14px; right: 14px; z-index: 30; opacity: .75; }
+  #sheet.immersive header, #sheet.immersive .row { display: none; }
+  #sheet.immersive #sheetBody { padding: 0; background: #000; }
+  #sheet.immersive .media { height: 100vh; max-height: none; border-radius: 0; }
+  #sheet.immersive #btnFsExit { display: inline-flex; }
   .media { display: block; width: 100%; max-height: calc(100vh - 110px); background: #000; border-radius: 14px; object-fit: contain; }
 
   /* dialog + toast */
@@ -178,6 +183,7 @@
   <button class="tab on" data-tab="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg><span>概览</span></button>
   <button class="tab" data-tab="storage"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.300 8-3V6"/><path d="M4 12v6c0 1.700 3.600 3 8 3s8-1.300 8-3v-6"/></svg><span>存储</span></button>
   <button class="tab" data-tab="files"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>文件</span></button>
+  <button class="tab" data-tab="media"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9l5 3-5 3z"/></svg><span>媒体库</span></button>
   <button class="tab" data-tab="api"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 7l-5 5 5 5"/><path d="M16 7l5 5-5 5"/><path d="M14 4l-4 16"/></svg><span>接入</span></button>
   <button class="tab" data-tab="logs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h7M9 8h3"/></svg><span>日志</span></button>
   <div class="foot" id="navFoot"></div>
@@ -249,10 +255,34 @@
 
   <!-- ============================== 文件 ============================== -->
   <section id="tab-files">
-    <h1>文件</h1>
+    <div class="row" style="margin-bottom: 18px">
+      <h1 class="grow" style="margin: 0">文件</h1>
+      <button class="btn sm" id="btnFileToMedia">把当前目录加入媒体库</button>
+    </div>
     <div class="card">
       <div class="crumbs" id="crumbs"></div>
       <div id="fileList"><div class="empty">正在加载…</div></div>
+    </div>
+  </section>
+
+  <!-- ============================== 媒体库 ============================== -->
+  <section id="tab-media">
+    <div class="row" style="margin-bottom: 18px">
+      <h1 class="grow" style="margin: 0">媒体库 / Emby</h1>
+      <button class="btn sm" id="btnMdScan">全部扫描</button>
+      <button class="btn sm primary" id="btnMdAdd">添加目录</button>
+    </div>
+    <div class="card">
+      <dl class="kv">
+        <dt>Emby 地址</dt><dd class="mono sel" id="mdEmby">—</dd>
+        <dt>登录</dt><dd>用户名、密码随便填，都会以管理员身份登录</dd>
+        <dt>扫描状态</dt><dd id="mdProgress">—</dd>
+      </dl>
+    </div>
+    <div class="card">
+      <h2>媒体目录</h2>
+      <p class="muted small" style="margin: -6px 0 10px">把存放电影、剧集或音乐的目录加进来并扫描，支持 Emby 协议的车机播放器就能看到片库。</p>
+      <div id="mdList"><div class="empty">正在加载…</div></div>
     </div>
   </section>
 
@@ -608,7 +638,7 @@
     $('sheetBody').scrollTop = 0;
     $('sheet').classList.add('on');
   }
-  function closeSheet() { $('sheet').classList.remove('on', 'wide'); $('sheetContent').innerHTML = ''; }
+  function closeSheet() { $('sheet').classList.remove('on', 'wide', 'immersive'); $('sheetContent').innerHTML = ''; }
   $('sheetBack').onclick = closeSheet;
   $('sheetSave').onclick = function () { if (sheet.save) sheet.save(); };
 
@@ -798,7 +828,9 @@
     var name = path.split('/').pop(), url = fileUrl(path, sign), html;
     if (KIND.video.test(name)) {
       html = '<video id="player" class="media" controls autoplay playsinline src="' + esc(url) + '"></video>' +
-        '<div class="muted small" id="mediaMsg" style="margin-top:10px"></div>';
+        '<button class="btn sm" id="btnFsExit">退出全屏</button>' +
+        '<div class="row" style="margin-top:10px"><div class="muted small grow" id="mediaMsg"></div>' +
+        '<button class="btn sm primary" id="btnFs">全屏</button></div>';
     } else if (KIND.audio.test(name)) {
       html = '<div class="card" style="text-align:center"><div style="font-size:21px;font-weight:600;margin:10px 0 22px;word-break:break-all">' +
         esc(name) + '</div><audio id="player" controls autoplay style="width:100%" src="' + esc(url) + '"></audio>' +
@@ -814,6 +846,19 @@
     openSheet(name, html);
     $('sheet').classList.add('wide');
     var pl = $('player');
+    if ($('btnFs')) {
+      // "Immersive" always works (the video fills the whole app window); on top of
+      // that ask the browser for real fullscreen where the car allows it.
+      $('btnFs').onclick = function () {
+        $('sheet').classList.add('immersive');
+        var req = pl.requestFullscreen || pl.webkitRequestFullscreen;
+        if (req) { try { var r = req.call(pl); if (r && r.catch) r.catch(function () {}); } catch (e) {} }
+      };
+      $('btnFsExit').onclick = function () {
+        $('sheet').classList.remove('immersive');
+        if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen();
+      };
+    }
     if (pl) {
       pl.onerror = function () {
         var codes = { 1: '加载被中断', 2: '网络错误，网盘链接可能已失效', 3: '解码失败', 4: '车机浏览器不支持这个文件的编码或格式' };
@@ -829,6 +874,105 @@
       } catch (e) { $('textView').textContent = '读取失败：' + e.message; }
     }
   }
+
+  // ---------------------------------------------------------------- media --
+  var MEDIA_TYPES = { video: '视频', music: '音乐' };
+  var mediaTimer = 0;
+  async function loadMedia() {
+    var s = state.status;
+    if (s) $('mdEmby').textContent = s.base_url + '/@emby';
+    var box = $('mdList'), rows = [];
+    try {
+      for (var t in MEDIA_TYPES) {
+        var list = await api('/api/admin/media/scan_paths?media_type=' + t);
+        (list || []).forEach(function (sp) { rows.push(sp); });
+      }
+      box.innerHTML = rows.length ? rows.map(function (sp) {
+        return '<div class="item"><div class="grow"><div class="name">' + esc(sp.path) + '</div>' +
+          '<div class="small muted">' + MEDIA_TYPES[sp.media_type] + (sp.last_scan_at ? ' · 上次扫描 ' + esc(String(sp.last_scan_at).slice(0, 16).replace('T', ' ')) : ' · 还没扫描') + '</div></div>' +
+          '<button class="btn sm" data-md="' + sp.id + '" data-type="' + sp.media_type + '" data-act="scan">扫描</button>' +
+          '<button class="btn sm danger" data-md="' + sp.id + '" data-act="delete">移除</button></div>';
+      }).join('') : '<div class="empty">还没有媒体目录。点右上角“添加目录”。</div>';
+      state.mediaPaths = rows;
+    } catch (e) { box.innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; }
+    pollMedia();
+  }
+  async function pollMedia() {
+    clearTimeout(mediaTimer);
+    if (state.tab !== 'media') return;
+    var parts = [], running = false;
+    try {
+      for (var t in MEDIA_TYPES) {
+        var p = await api('/api/admin/media/scan/progress?media_type=' + t);
+        if (p && p.running) { running = true; parts.push(MEDIA_TYPES[t] + ' 扫描中 ' + (p.done || 0) + ' / ' + (p.total || 0)); }
+        else if (p && p.error) parts.push(MEDIA_TYPES[t] + ' 出错：' + p.error);
+        else if (p && p.total) parts.push(MEDIA_TYPES[t] + ' ' + p.total + ' 个文件');
+      }
+      $('mdProgress').textContent = parts.join('　') || '空闲';
+    } catch (e) { $('mdProgress').textContent = e.message; }
+    if (running) mediaTimer = setTimeout(pollMedia, 2000);
+    else if (state.mediaWasRunning) loadMedia();
+    state.mediaWasRunning = running;
+  }
+  async function scanMedia(type, id) {
+    try {
+      await api('/api/admin/media/config/save', { media_type: type, enabled: true });
+      await api('/api/admin/media/scan/start', { media_type: type, scan_path_id: id || 0 });
+      state.mediaWasRunning = true;
+    } catch (e) { toast(e.message); }
+  }
+  $('mdList').onclick = async function (ev) {
+    var b = ev.target.closest('button[data-md]');
+    if (!b) return;
+    if (b.dataset.act === 'scan') {
+      await scanMedia(b.dataset.type, Number(b.dataset.md));
+      toast('开始扫描');
+      setTimeout(pollMedia, 600);
+      return;
+    }
+    var ok = await dialog({ title: '移除这个媒体目录？', text: '只是不再出现在片库里，不会删除任何文件。', ok: '移除' });
+    if (!ok) return;
+    try { await api('/api/admin/media/scan_paths/delete?id=' + b.dataset.md, {}); toast('已移除'); } catch (e) { toast(e.message); }
+    loadMedia();
+  };
+  $('btnMdScan').onclick = async function () {
+    var types = {};
+    (state.mediaPaths || []).forEach(function (sp) { types[sp.media_type] = 1; });
+    if (!Object.keys(types).length) { toast('先添加媒体目录'); return; }
+    for (var t in types) await scanMedia(t, 0);
+    toast('开始扫描');
+    setTimeout(pollMedia, 600);
+  };
+  function addMediaForm(path) {
+    openSheet('添加媒体目录',
+      '<div class="card"><div class="field"><label>类型</label><select id="mdType">' +
+      '<option value="video">视频（电影 / 剧集）</option><option value="music">音乐</option></select></div>' +
+      '<div class="field"><label>目录路径 <i>*</i></label><input class="mono" type="text" id="mdPath" value="' + esc(path || '/') +
+      '" autocomplete="off" autocapitalize="off" spellcheck="false"><div class="help">OpenList 里的路径，例如 /USB/电影。可以先在“文件”页进到那个目录，再点“把当前目录加入媒体库”。</div></div>' +
+      '<div class="field row"><div class="grow"><label>一个文件夹算一部</label><div class="help">剧集按“剧名/第N季/…”存放时打开，整部剧合成一个条目。</div></div>' +
+      '<button type="button" class="sw" id="mdMerge"></button></div></div>',
+      async function () {
+        var type = $('mdType').value, p = $('mdPath').value.trim();
+        if (!p || p[0] !== '/') { toast('路径要以 / 开头'); return; }
+        try {
+          await api('/api/admin/media/config/save', { media_type: type, enabled: true });
+          var sp = await api('/api/admin/media/scan_paths/create', {
+            media_type: type, path: p, name: p.split('/').filter(Boolean).pop() || '/',
+            path_merge: $('mdMerge').classList.contains('on'), merge_depth: $('mdMerge').classList.contains('on') ? 1 : 0, enable_scrape: false
+          });
+          closeSheet();
+          await scanMedia(type, sp.id);
+          toast('已添加，开始扫描');
+        } catch (e) { toast(e.message); return; }
+        if (state.tab !== 'media') document.querySelector('.tab[data-tab=media]').click(); else loadMedia();
+      });
+    $('mdMerge').onclick = function () { this.classList.toggle('on'); };
+  }
+  $('btnMdAdd').onclick = function () { addMediaForm(state.path && state.path !== '/' ? state.path : '/'); };
+  $('btnFileToMedia').onclick = function () {
+    if (!state.path || state.path === '/') { toast('先进入要加入的目录'); return; }
+    addMediaForm(state.path);
+  };
 
   // ----------------------------------------------------------------- logs --
   async function loadLogs() {
@@ -850,6 +994,7 @@
       Array.prototype.forEach.call(document.querySelectorAll('section'), function (s) { s.classList.toggle('on', s.id === 'tab-' + state.tab); });
       if (state.tab === 'storage') loadStorages();
       if (state.tab === 'files') browse(state.path || '/');
+      if (state.tab === 'media') loadMedia();
       if (state.tab === 'logs') loadLogs();
       document.querySelector('main').scrollTop = 0;
     };

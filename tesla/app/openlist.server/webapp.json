@@ -1,7 +1,7 @@
 {
     "openlist.server": {
         "title": "OpenList",
-        "url": "http://127.0.0.1:49508/?v=1.0.1",
+        "url": "http://127.0.0.1:49508/?v=1.0.2",
         "platforms": [
             "ice",
             "infoz",
@@ -17,7 +17,7 @@
         "buttonImage": "",
         "showInLauncher": true,
         "appIconIsVisibleExpression": "{true}",
-        "allowInDrive": false,
+        "allowInDrive": true,
         "canMaximizeAppWindow": true,
         "showAppWindowTopBar": true,
         "appWindowDefaultOpensToMaximized": false,

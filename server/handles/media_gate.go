@@ -15,6 +15,7 @@ import (
 	"github.com/OpenListTeam/OpenList/v4/internal/op"
 	"github.com/OpenListTeam/OpenList/v4/internal/setting"
 	"github.com/OpenListTeam/OpenList/v4/internal/sign"
+	"github.com/OpenListTeam/OpenList/v4/internal/tesla"
 	"github.com/OpenListTeam/OpenList/v4/pkg/utils"
 	"github.com/OpenListTeam/OpenList/v4/server/common"
 	"github.com/gin-gonic/gin"
@@ -23,11 +24,18 @@ import (
 
 // MediaEnabled 媒体库总开关是否开启
 func MediaEnabled() bool {
+	if tesla.Lean {
+		// the in-car build always serves its media library (loopback only)
+		return true
+	}
 	return setting.GetBool(conf.MediaEnabled)
 }
 
 // MediaEmbyEnabled Emby 兼容 API 是否可用（依赖总开关）
 func MediaEmbyEnabled() bool {
+	if tesla.Lean {
+		return true
+	}
 	return MediaEnabled() && setting.GetBool(conf.MediaEmbyEnabled)
 }
 
