@@ -1,7 +1,7 @@
 {
     "openlist.server": {
         "title": "OpenList",
-        "url": "http://127.0.0.1:49508/?v=1.0.6",
+        "url": "http://127.0.0.1:49508/?v=1.0.7",
         "platforms": [
             "ice",
             "infoz",

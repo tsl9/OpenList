@@ -812,6 +812,43 @@ if (!window.TeslaAppStoreBridge) (function () {
     var enc = path.split('/').map(encodeURIComponent).join('/');
     return state.status.base_url + '/p' + enc + '?force' + (sign ? '&sign=' + encodeURIComponent(sign) : '');
   }
+  // Looks at what the stream really is, so a failed playback can say why.
+  async function probeMedia(url) {
+    var r, buf;
+    try {
+      r = await fetch(url, { headers: { Range: 'bytes=0-786431' } });
+      buf = new Uint8Array(await r.arrayBuffer());
+    } catch (e) { return '取不到数据：' + e.message; }
+    var head = '';
+    for (var i = 0; i < Math.min(buf.length, 400); i++) head += String.fromCharCode(buf[i]);
+    var info = 'HTTP ' + r.status + '，类型 ' + (r.headers.get('Content-Type') || '未知') + '。';
+    if (r.status >= 400) return info + ' 服务器返回了错误：' + head.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 160);
+    if (/^#EXTM3U/.test(head)) return info + ' 这是 HLS 播放列表（m3u8），车机浏览器不能直接播放；把这条存储的“取流方式”改成 download 试试。';
+    if (/^\s*[<{]/.test(head)) return info + ' 返回的不是视频：' + head.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 160);
+    var text = '';
+    for (var j = 0; j < buf.length; j++) text += String.fromCharCode(buf[j] < 128 ? buf[j] : 46);
+    var box = buf[0] === 0x1A && buf[1] === 0x45 && buf[2] === 0xDF && buf[3] === 0xA3 ? 'MKV'
+      : head.slice(4, 8) === 'ftyp' ? 'MP4' : (buf[0] === 0x47 && buf[188] === 0x47) ? 'TS'
+      : head.slice(0, 3) === 'FLV' ? 'FLV' : head.slice(0, 4) === 'RIFF' ? 'AVI' : '未识别';
+    function has(list) { return list.some(function (k) { return text.indexOf(k) >= 0; }); }
+    var v = has(['V_MPEGH/ISO/HEVC', 'hvc1', 'hev1']) ? 'H.265/HEVC' : has(['V_MPEG4/ISO/AVC', 'avc1', 'avc3']) ? 'H.264'
+      : has(['V_AV1', 'av01']) ? 'AV1' : has(['V_VP9', 'vp09']) ? 'VP9' : has(['V_MPEG2']) ? 'MPEG-2' : '';
+    var au = [];
+    if (has(['A_EAC3', 'ec-3'])) au.push('E-AC3');
+    if (has(['A_AC3', 'ac-3'])) au.push('AC3');
+    if (has(['A_DTS', 'dtsc', 'dtsh', 'dtse'])) au.push('DTS');
+    if (has(['A_TRUEHD'])) au.push('TrueHD');
+    if (has(['A_AAC', 'mp4a'])) au.push('AAC');
+    if (has(['A_FLAC', 'fLaC'])) au.push('FLAC');
+    if (has(['A_OPUS', 'Opus'])) au.push('Opus');
+    info += ' 容器 ' + box + '，视频 ' + (v || '未在文件头找到') + '，音频 ' + (au.join(' / ') || '未在文件头找到') + '。';
+    var bad = [];
+    if (v && v !== 'H.264' && v !== 'VP9') bad.push('视频编码 ' + v);
+    if (au.length && au.indexOf('AAC') < 0 && au.indexOf('Opus') < 0 && au.indexOf('FLAC') < 0) bad.push('音轨 ' + au.join('/'));
+    if (box === 'TS' || box === 'AVI' || box === 'FLV') bad.push('容器 ' + box);
+    return info + (bad.length ? ' 浏览器放不了的部分：' + bad.join('、') + '。车机一般只支持 H.264 + AAC。' : ' 编码看起来是支持的，如果仍放不了请把这行提示发给开发者。');
+  }
+
   async function openFile(path, sign, size) {
     var name = path.split('/').pop(), url = fileUrl(path, sign), html;
     var isVideo = KIND.video.test(name);
@@ -848,9 +885,10 @@ if (!window.TeslaAppStoreBridge) (function () {
     var pl = $('player');
     if (pl) {
       pl.onerror = function () {
-        var codes = { 1: '加载被中断', 2: '网络错误，网盘链接可能已失效', 3: '解码失败', 4: '车机浏览器不支持这个文件的编码或格式' };
-        $('mediaMsg').textContent = '无法播放：' + (codes[(pl.error || {}).code] || '未知错误') +
-          '。车机一般只支持 H.264 + AAC 的 MP4；H.265 / HEVC、AC3、DTS 音轨通常放不了。';
+        var codes = { 1: '加载被中断', 2: '网络错误，链接可能已失效', 3: '解码失败', 4: '浏览器不接受这个视频源' };
+        var msg = '无法播放：' + (codes[(pl.error || {}).code] || '未知错误') + '。';
+        $('mediaMsg').textContent = msg + ' 正在检查文件…';
+        probeMedia(pl.currentSrc || pl.src).then(function (info) { if ($('mediaMsg')) $('mediaMsg').textContent = msg + ' ' + info; });
       };
     }
     if ($('textView')) {
