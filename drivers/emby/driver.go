@@ -253,9 +253,18 @@ func (d *Emby) Link(ctx context.Context, file model.Obj, args model.LinkArgs) (*
 	return &model.Link{
 		URL: u.String(),
 		Header: http.Header{
-			"User-Agent": []string{base.UserAgent},
+			"User-Agent": []string{d.userAgent()},
 		},
 	}, nil
 }
 
 var _ driver.Driver = (*Emby)(nil)
+
+// userAgent returns the User-Agent for requests to the Emby server: the one
+// configured on the storage, or OpenList's default.
+func (d *Emby) userAgent() string {
+	if ua := strings.TrimSpace(d.UserAgent); ua != "" {
+		return ua
+	}
+	return base.UserAgent
+}

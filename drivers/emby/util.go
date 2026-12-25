@@ -29,6 +29,9 @@ func (d *Emby) login(ctx context.Context) error {
 		return err
 	}
 	req.Header.Set("Content-Type", "application/json")
+	if ua := strings.TrimSpace(d.UserAgent); ua != "" {
+		req.Header.Set("User-Agent", ua)
+	}
 	req.Header.Set("X-Emby-Authorization", `MediaBrowser Client="OpenList", Device="OpenList", DeviceId="openlist-emby", Version="1.0.0"`)
 
 	resp, err := d.client.Do(req)

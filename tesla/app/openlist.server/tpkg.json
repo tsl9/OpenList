@@ -16,7 +16,7 @@
     "subtitle_off": "后台服务已停止（0 占用）",
     "default_enabled": true
   },
-  "version": "1.0.7",
+  "version": "1.0.8",
   "min_store_version": "2.9.0",
   "author": "OpenList Tesla",
   "glyph": "OL",
@@ -37,7 +37,7 @@
     "allowed_domains": [],
     "cgroup_memory_mb": 512
   },
-  "changelog": "v1.0.7 播放失败时自动检查并显示容器和音视频编码。v1.0.6 支持播放 .strm。",
+  "changelog": "v1.0.8 Emby 存储可自定义 User-Agent。v1.0.7 播放失败时显示容器和编码。",
   "compatibility": {
     "platforms": [
       "infoz",
