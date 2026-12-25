@@ -16,7 +16,7 @@
     "subtitle_off": "后台服务已停止（0 占用）",
     "default_enabled": true
   },
-  "version": "1.0.5",
+  "version": "1.0.6",
   "min_store_version": "2.9.0",
   "author": "OpenList Tesla",
   "glyph": "OL",
@@ -37,7 +37,7 @@
     "allowed_domains": [],
     "cgroup_memory_mb": 512
   },
-  "changelog": "v1.0.5 管理面板内嵌进服务本身，可通过 SSH 隧道在电脑浏览器里打开。v1.0.4 新增 Emby 存储驱动。",
+  "changelog": "v1.0.6 支持播放 .strm（Emby 片库里的条目，以及磁盘上的 strm 链接文件）。v1.0.5 管理面板可通过 SSH 隧道在电脑上打开。",
   "compatibility": {
     "platforms": [
       "infoz",

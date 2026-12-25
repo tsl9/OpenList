@@ -814,7 +814,21 @@ if (!window.TeslaAppStoreBridge) (function () {
   }
   async function openFile(path, sign, size) {
     var name = path.split('/').pop(), url = fileUrl(path, sign), html;
-    if (KIND.video.test(name)) {
+    var isVideo = KIND.video.test(name);
+    if (/\.strm$/i.test(name)) {
+      // .strm comes in two flavours. From an Emby storage it is the real video
+      // stream under its library name (large). On a disk it is a tiny text file
+      // that holds the URL of the video.
+      isVideo = true;
+      if (size > 0 && size < 65536) {
+        try {
+          var link = (await (await fetch(url)).text()).split(/\r?\n/).map(function (l) { return l.trim(); })
+            .filter(function (l) { return /^https?:\/\//i.test(l); })[0];
+          if (link) url = link;
+        } catch (e) {}
+      }
+    }
+    if (isVideo) {
       html = '<video id="player" class="media" controls autoplay playsinline src="' + esc(url) + '"></video>' +
         '<div class="muted small" id="mediaMsg" style="margin-top:10px"></div>';
     } else if (KIND.audio.test(name)) {
