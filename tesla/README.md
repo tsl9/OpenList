@@ -13,7 +13,7 @@
 | 一键安装 | `install.sh` | 自包含安装脚本：下载、叠加 WebApp 目录（应用栏加图标）、启动服务、重启 QtCar；可卸载还原。不依赖 PlaidBox、不需要固件偏移量 |
 | 后台服务 | `app/openlist.server/service/run` | 伴生服务。守护 OpenList 进程，崩溃自动拉起，写心跳和服务发现文件；非 PlaidBox 环境下顺带拉起管理面板桥接 |
 | 精简版 OpenList | `go build -tags tesla` | 见下方「精简了什么」 |
-| 管理面板 | `app/openlist.server/http/index.html` | 应用栏图标打开的 WebApp（行驶中也可打开）：播放视频 / 音频并可全屏、媒体库与 Emby、启停 / 重启、改端口、添加 / 编辑 / 启停 / 删除存储、一键挂载 U 盘、从 U 盘导入存储配置、浏览文件、看日志 |
+| 管理面板 | `app/openlist.server/http/index.html` | 应用栏图标打开的 WebApp（行驶中也可打开）：播放视频 / 音频、媒体库与 Emby、启停 / 重启、改端口、添加 / 编辑 / 启停 / 删除存储、一键挂载 U 盘、从 U 盘导入存储配置、浏览文件、看日志 |
 | 管理桥接 | `openlist tesla-bridge`（`cmd/tesla_bridge.go`） | 独立安装时给管理面板提供 `execHost` 的轻量 HTTP 桥接（只允许调用 `helper.sh` 子命令，仅车机本机可达）；装了 PlaidBox 则改用其桥接 |
 | 特权脚本 | `app/openlist.server/backend/helper.sh` | 管理面板经桥接调用；同时接入 PlaidBox 顶栏「快捷开关」 |
 
@@ -135,11 +135,11 @@ curl -fsSL https://raw.githubusercontent.com/tsl9/OpenList/main/tesla/install.sh
 ### SSH 侧载（开发迭代）
 
 ```bash
-scp -O tesla/out/openlist.server-1.0.2.tpkg.tar.gz tesla/install.sh root@<车机IP>:/tmp/
+scp -O tesla/out/openlist.server-1.0.3.tpkg.tar.gz tesla/install.sh root@<车机IP>:/tmp/
 ```
 
 ```bash
-ssh root@<车机IP> 'bash /tmp/install.sh --pkg /tmp/openlist.server-1.0.2.tpkg.tar.gz'
+ssh root@<车机IP> 'bash /tmp/install.sh --pkg /tmp/openlist.server-1.0.3.tpkg.tar.gz'
 ```
 
 排错日志：`/var/log/openlist-tesla.log`（管理面板“日志”页同样内容）。

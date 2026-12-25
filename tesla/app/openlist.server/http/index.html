@@ -146,11 +146,6 @@
   .file[data-file]:active, .file.dir:active { background: var(--panel-2); }
   #sheet.wide #sheetBody { padding: 14px; }
   #sheet.wide #sheetBody > div { max-width: none; }
-  #btnFsExit { display: none; position: fixed; top: 14px; right: 14px; z-index: 30; opacity: .75; }
-  #sheet.immersive header, #sheet.immersive .row { display: none; }
-  #sheet.immersive #sheetBody { padding: 0; background: #000; }
-  #sheet.immersive .media { height: 100vh; max-height: none; border-radius: 0; }
-  #sheet.immersive #btnFsExit { display: inline-flex; }
   .media { display: block; width: 100%; max-height: calc(100vh - 110px); background: #000; border-radius: 14px; object-fit: contain; }
 
   /* dialog + toast */
@@ -638,7 +633,7 @@
     $('sheetBody').scrollTop = 0;
     $('sheet').classList.add('on');
   }
-  function closeSheet() { $('sheet').classList.remove('on', 'wide', 'immersive'); $('sheetContent').innerHTML = ''; }
+  function closeSheet() { $('sheet').classList.remove('on', 'wide'); $('sheetContent').innerHTML = ''; }
   $('sheetBack').onclick = closeSheet;
   $('sheetSave').onclick = function () { if (sheet.save) sheet.save(); };
 
@@ -828,9 +823,7 @@
     var name = path.split('/').pop(), url = fileUrl(path, sign), html;
     if (KIND.video.test(name)) {
       html = '<video id="player" class="media" controls autoplay playsinline src="' + esc(url) + '"></video>' +
-        '<button class="btn sm" id="btnFsExit">退出全屏</button>' +
-        '<div class="row" style="margin-top:10px"><div class="muted small grow" id="mediaMsg"></div>' +
-        '<button class="btn sm primary" id="btnFs">全屏</button></div>';
+        '<div class="muted small" id="mediaMsg" style="margin-top:10px"></div>';
     } else if (KIND.audio.test(name)) {
       html = '<div class="card" style="text-align:center"><div style="font-size:21px;font-weight:600;margin:10px 0 22px;word-break:break-all">' +
         esc(name) + '</div><audio id="player" controls autoplay style="width:100%" src="' + esc(url) + '"></audio>' +
@@ -846,19 +839,6 @@
     openSheet(name, html);
     $('sheet').classList.add('wide');
     var pl = $('player');
-    if ($('btnFs')) {
-      // "Immersive" always works (the video fills the whole app window); on top of
-      // that ask the browser for real fullscreen where the car allows it.
-      $('btnFs').onclick = function () {
-        $('sheet').classList.add('immersive');
-        var req = pl.requestFullscreen || pl.webkitRequestFullscreen;
-        if (req) { try { var r = req.call(pl); if (r && r.catch) r.catch(function () {}); } catch (e) {} }
-      };
-      $('btnFsExit').onclick = function () {
-        $('sheet').classList.remove('immersive');
-        if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen();
-      };
-    }
     if (pl) {
       pl.onerror = function () {
         var codes = { 1: '加载被中断', 2: '网络错误，网盘链接可能已失效', 3: '解码失败', 4: '车机浏览器不支持这个文件的编码或格式' };

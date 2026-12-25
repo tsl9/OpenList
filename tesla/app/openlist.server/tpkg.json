@@ -16,7 +16,7 @@
     "subtitle_off": "后台服务已停止（0 占用）",
     "default_enabled": true
   },
-  "version": "1.0.2",
+  "version": "1.0.3",
   "min_store_version": "2.9.0",
   "author": "OpenList Tesla",
   "glyph": "OL",
@@ -37,7 +37,7 @@
     "allowed_domains": [],
     "cgroup_memory_mb": 512
   },
-  "changelog": "v1.0.2 行驶中可打开、视频可全屏；恢复 Emby 兼容接口和媒体库。v1.0.1 文件页可直接播放和预览。",
+  "changelog": "v1.0.3 去掉自带的全屏按钮（播放器控件里已有）。v1.0.2 行驶中可打开；恢复 Emby 兼容接口和媒体库。",
   "compatibility": {
     "platforms": [
       "infoz",
