@@ -25,18 +25,17 @@ FRONTEND_VERSION="${FRONTEND_VERSION:-$OPENLIST_FRONTEND_VERSION}"
 FRONTEND_REPO="${FRONTEND_REPO:-OpenListTeam/OpenList-Frontend}"
 PKG_VERSION="$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$APP_DIR/tpkg.json" | head -n1)"
 
-# The lean build does not embed the stock OpenList web UI (~70 MB): the
-# manager app talks to the HTTP API directly. Only a tiny placeholder page is
-# embedded so that the server's static handler has something to serve.
+# The lean build does not embed the stock OpenList web UI (~70 MB). Instead the
+# server's own index page is the manager UI, so it can also be opened from a PC
+# through an SSH tunnel (the car's launcher serves its own copy from http/).
 # Set WITH_FRONTEND=1 to embed the full upstream UI instead.
 build_frontend() {
     local d="$ROOT/public/dist"
     find "$d" -mindepth 1 ! -name README.md -delete
     if [ "${WITH_FRONTEND:-0}" != "1" ]; then
-        cat > "$d/index.html" <<'HTML'
-<!DOCTYPE html><meta charset="utf-8"><title>OpenList</title>
-<p>OpenList (Tesla lean build) is running. Manage it from the OpenList app on the car screen.</p>
-HTML
+        # appstore-bridge.js only exists next to the car's copy; the page has an
+        # inline fallback for when it is served from here.
+        grep -v 'src="./appstore-bridge.js"' "$APP_DIR/http/index.html" > "$d/index.html"
         return
     fi
     mkdir -p "$CACHE_DIR"

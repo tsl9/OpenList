@@ -16,7 +16,7 @@
     "subtitle_off": "后台服务已停止（0 占用）",
     "default_enabled": true
   },
-  "version": "1.0.4",
+  "version": "1.0.5",
   "min_store_version": "2.9.0",
   "author": "OpenList Tesla",
   "glyph": "OL",
@@ -37,7 +37,7 @@
     "allowed_domains": [],
     "cgroup_memory_mb": 512
   },
-  "changelog": "v1.0.4 新增 Emby 存储驱动，可接入第三方 Emby 服务器；去掉内置的 Emby 服务端和媒体库页。v1.0.2 行驶中可打开。",
+  "changelog": "v1.0.5 管理面板内嵌进服务本身，可通过 SSH 隧道在电脑浏览器里打开。v1.0.4 新增 Emby 存储驱动。",
   "compatibility": {
     "platforms": [
       "infoz",

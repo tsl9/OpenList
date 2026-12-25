@@ -186,7 +186,7 @@
 <main>
   <!-- ============================== 概览 ============================== -->
   <section id="tab-home" class="on">
-    <div id="bridgeWarn" class="notice bad" hidden>未检测到 PlaidBox 桥接接口（appstore-bridge.js）。请在商店中把本应用授权为 <b>L4</b> 后重新打开。</div>
+    <div id="bridgeWarn" class="notice bad" hidden>连不上管理桥接（127.0.0.1:5245）。在电脑上通过 SSH 隧道访问时，需要同时转发 5244 和 5245 两个端口。</div>
 
     <div class="card">
       <div class="hero">
@@ -306,6 +306,24 @@
 <div id="toast"></div>
 
 <script src="./appstore-bridge.js"></script>
+<script>
+// When this page is served by OpenList itself (e.g. opened on a PC through an
+// SSH tunnel) there is no appstore-bridge.js next to it: talk to the companion
+// service's bridge directly.
+if (!window.TeslaAppStoreBridge) (function () {
+  var BASE = 'http://127.0.0.1:5245/api/v2/bridge';
+  async function post(action, payload) {
+    var r = await fetch(BASE + '/' + action, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload || {}) });
+    var txt = await r.text();
+    try { return JSON.parse(txt); } catch (e) { return { ok: false, status: r.status, raw: txt }; }
+  }
+  window.TeslaAppStoreBridge = {
+    appId: 'openlist.server', permissionLevel: 'L4', standalone: true,
+    getTheme: function () { return post('theme', {}); },
+    execHost: function (cmd, helperArgs) { return post('exec', helperArgs !== undefined ? { helper_args: helperArgs } : { cmd: cmd }); }
+  };
+})();
+</script>
 <script>
 (function () {
   'use strict';
