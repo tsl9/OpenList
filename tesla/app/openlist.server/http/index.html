@@ -143,6 +143,10 @@
   .file.dir { font-weight: 600; }
   .file svg { width: 26px; height: 26px; flex: none; color: var(--muted); }
   .file.dir svg { color: var(--accent); }
+  .file[data-file]:active, .file.dir:active { background: var(--panel-2); }
+  #sheet.wide #sheetBody { padding: 14px; }
+  #sheet.wide #sheetBody > div { max-width: none; }
+  .media { display: block; width: 100%; max-height: calc(100vh - 110px); background: #000; border-radius: 14px; object-fit: contain; }
 
   /* dialog + toast */
   #mask { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: none; place-items: center; z-index: 40; }
@@ -604,7 +608,7 @@
     $('sheetBody').scrollTop = 0;
     $('sheet').classList.add('on');
   }
-  function closeSheet() { $('sheet').classList.remove('on'); $('sheetContent').innerHTML = ''; }
+  function closeSheet() { $('sheet').classList.remove('on', 'wide'); $('sheetContent').innerHTML = ''; }
   $('sheetBack').onclick = closeSheet;
   $('sheetSave').onclick = function () { if (sheet.save) sheet.save(); };
 
@@ -761,7 +765,8 @@
       list.sort(function (a, b) { return (b.is_dir - a.is_dir) || a.name.localeCompare(b.name, 'zh'); });
       box.innerHTML = list.map(function (f) {
         var full = (path === '/' ? '' : path) + '/' + f.name;
-        return '<div class="file' + (f.is_dir ? ' dir' : '') + '"' + (f.is_dir ? ' data-path="' + esc(full) + '"' : '') + '>' +
+        return '<div class="file' + (f.is_dir ? ' dir' : '') + '"' + (f.is_dir ? ' data-path="' + esc(full) + '"'
+          : ' data-file="' + esc(full) + '" data-sign="' + esc(f.sign || '') + '" data-size="' + (f.size || 0) + '"') + '>' +
           (f.is_dir ? ICON_DIR : ICON_FILE) + '<div class="grow" style="word-break:break-all">' + esc(f.name) + '</div>' +
           '<span class="muted small">' + (f.is_dir ? '' : fmtSize(f.size)) + '</span></div>';
       }).join('') + (d.total > list.length ? '<div class="empty small">仅显示前 ' + list.length + ' 项，共 ' + d.total + ' 项</div>' : '');
@@ -771,8 +776,59 @@
   }
   $('crumbs').onclick = $('fileList').onclick = function (ev) {
     var el = ev.target.closest('[data-path]');
-    if (el) browse(el.dataset.path);
+    if (el) { browse(el.dataset.path); return; }
+    var f = ev.target.closest('[data-file]');
+    if (f) openFile(f.dataset.file, f.dataset.sign, Number(f.dataset.size));
   };
+
+  // ---- open a file: play video / audio, show images and text ----
+  var KIND = {
+    video: /\.(mp4|m4v|mov|webm|mkv|ts|avi|flv)$/i,
+    audio: /\.(mp3|m4a|aac|flac|ogg|opus|wav)$/i,
+    image: /\.(jpe?g|png|gif|webp|bmp|svg)$/i,
+    text: /\.(txt|md|json|log|srt|ass|vtt|lrc|nfo|ini|conf|ya?ml|csv|xml|sh|py|js|html?)$/i
+  };
+  // Every file is fetched through OpenList's proxy endpoint: it adds the headers
+  // each cloud drive demands, which a <video> tag cannot do on its own.
+  function fileUrl(path, sign) {
+    var enc = path.split('/').map(encodeURIComponent).join('/');
+    return state.status.base_url + '/p' + enc + '?force' + (sign ? '&sign=' + encodeURIComponent(sign) : '');
+  }
+  async function openFile(path, sign, size) {
+    var name = path.split('/').pop(), url = fileUrl(path, sign), html;
+    if (KIND.video.test(name)) {
+      html = '<video id="player" class="media" controls autoplay playsinline src="' + esc(url) + '"></video>' +
+        '<div class="muted small" id="mediaMsg" style="margin-top:10px"></div>';
+    } else if (KIND.audio.test(name)) {
+      html = '<div class="card" style="text-align:center"><div style="font-size:21px;font-weight:600;margin:10px 0 22px;word-break:break-all">' +
+        esc(name) + '</div><audio id="player" controls autoplay style="width:100%" src="' + esc(url) + '"></audio>' +
+        '<div class="muted small" id="mediaMsg" style="margin-top:10px"></div></div>';
+    } else if (KIND.image.test(name)) {
+      html = '<img class="media" alt="" src="' + esc(url) + '">';
+    } else if (KIND.text.test(name)) {
+      html = '<pre class="code mono" id="textView" style="white-space:pre-wrap;word-break:break-all">正在加载…</pre>';
+    } else {
+      html = '<div class="card"><div class="empty">这种文件不能在车机上直接预览。<br>' + esc(name) + ' · ' + fmtSize(size) +
+        '</div><div class="small muted sel mono" style="word-break:break-all">' + esc(url) + '</div></div>';
+    }
+    openSheet(name, html);
+    $('sheet').classList.add('wide');
+    var pl = $('player');
+    if (pl) {
+      pl.onerror = function () {
+        var codes = { 1: '加载被中断', 2: '网络错误，网盘链接可能已失效', 3: '解码失败', 4: '车机浏览器不支持这个文件的编码或格式' };
+        $('mediaMsg').textContent = '无法播放：' + (codes[(pl.error || {}).code] || '未知错误') +
+          '。车机一般只支持 H.264 + AAC 的 MP4；H.265 / HEVC、AC3、DTS 音轨通常放不了。';
+      };
+    }
+    if ($('textView')) {
+      try {
+        var r = await fetch(url, { headers: { Range: 'bytes=0-262143' } });
+        var t = await r.text();
+        $('textView').textContent = t + (size > 262144 ? '\n\n…（只显示前 256 KB）' : '');
+      } catch (e) { $('textView').textContent = '读取失败：' + e.message; }
+    }
+  }
 
   // ----------------------------------------------------------------- logs --
   async function loadLogs() {
