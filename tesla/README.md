@@ -154,11 +154,11 @@ curl -fsSL https://raw.githubusercontent.com/tsl9/OpenList/main/tesla/install.sh
 ### SSH 侧载（开发迭代）
 
 ```bash
-scp -O tesla/out/openlist.server-1.0.13.tpkg.tar.gz tesla/install.sh root@<车机IP>:/tmp/
+scp -O tesla/out/openlist.server-1.0.14.tpkg.tar.gz tesla/install.sh root@<车机IP>:/tmp/
 ```
 
 ```bash
-ssh root@<车机IP> 'bash /tmp/install.sh --pkg /tmp/openlist.server-1.0.13.tpkg.tar.gz'
+ssh root@<车机IP> 'bash /tmp/install.sh --pkg /tmp/openlist.server-1.0.14.tpkg.tar.gz'
 ```
 
 排错日志：`/var/log/openlist-tesla.log`（管理面板“日志”页同样内容）。

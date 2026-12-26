@@ -155,6 +155,7 @@
   .file[data-file]:active, .file.dir:active { background: var(--panel-2); }
   #sheet.wide #sheetBody { padding: 14px; }
   #sheet.wide #sheetBody > div { max-width: none; }
+  .media.standby { position: absolute; left: 0; top: 0; opacity: 0; pointer-events: none; }
   .media { display: block; width: 100%; max-height: calc(100vh - 110px); background: #000; border-radius: 14px; object-fit: contain; }
 
   /* dialog + toast */
@@ -829,40 +830,75 @@ if (!window.TeslaAppStoreBridge) (function () {
     var enc = path.split('/').map(encodeURIComponent).join('/');
     return state.status.base_url + '/p' + enc + '?force' + (sign ? '&sign=' + encodeURIComponent(sign) : '');
   }
-  // ---- silent start: reload up to three times (after 1 s, 3 s and 5 s of playback) ----
-  // Sometimes the first load starts the picture but the audio track never
-  // comes up. Chromium reports how many audio bytes it decoded, so a video that
-  // is clearly playing with zero audio is reloaded at the same position.
-  var audioTimer = 0;
-  function stopAudioWatch() { clearInterval(audioTimer); audioTimer = 0; }
-  function watchAudio(v) {
+  // ---- silent start: repair in the background, up to three tries ----
+  // Sometimes the first load starts the picture but the audio never comes up.
+  // The playing video is left alone. A second, invisible player fetches the
+  // stream again (after 1 s, 3 s and 5 s of silent playback); as soon as one of
+  // them really decodes audio it is lined up with the current position and
+  // swapped in. Nothing reloads on screen, and if all tries fail the picture
+  // just keeps playing as it was.
+  var audioTimer = 0, audioStandby = null;
+  function dropStandby() {
+    var sb = audioStandby; audioStandby = null;
+    if (!sb) return;
+    try { sb.pause(); sb.removeAttribute('src'); sb.load(); } catch (e) {}
+    if (sb.parentNode) sb.parentNode.removeChild(sb);
+  }
+  function stopAudioWatch() { clearInterval(audioTimer); audioTimer = 0; dropStandby(); }
+  function makeStandby(v, n) {
+    var sb = document.createElement('video'), src = v.currentSrc || v.src;
+    sb.className = 'media standby';
+    sb.muted = true; sb.playsInline = true; sb.preload = 'auto';
+    sb.addEventListener('loadedmetadata', function () {
+      try { if (v.currentTime > 1) sb.currentTime = v.currentTime; } catch (e) {}
+      var pr = sb.play(); if (pr && pr.catch) pr.catch(function () {});
+    });
+    // a fresh address each time, otherwise the browser replays its cached copy
+    sb.src = src.replace(/[?&]_r=\d+/, '') + (src.indexOf('?') >= 0 ? '&' : '?') + '_r=' + n;
+    v.parentNode.insertBefore(sb, v.nextSibling);
+    return sb;
+  }
+  function swapIn(v, sb) {
+    var done = false;
+    function finish() {
+      if (done) return; done = true;
+      if (!document.body.contains(v) || !document.body.contains(sb)) return;
+      sb.volume = v.volume; sb.muted = v.muted; sb.playbackRate = v.playbackRate;
+      sb.controls = true; sb.onerror = v.onerror;
+      if (v.paused) sb.pause(); else { var pr = sb.play(); if (pr && pr.catch) pr.catch(function () {}); }
+      v.pause(); v.removeAttribute('id'); sb.id = 'player'; sb.className = 'media';
+      v.parentNode.removeChild(v);
+      try { v.removeAttribute('src'); v.load(); } catch (e) {}
+      if ($('diagBox') && !$('diagBox').hidden && state.media) startDiag(sb, state.media.url, state.media.size);
+    }
+    sb.addEventListener('seeked', finish);
+    setTimeout(finish, 1500);
+    try { sb.currentTime = v.currentTime; } catch (e) { finish(); }
+  }
+  function watchAudio(v0) {
     stopAudioWatch();
-    if (typeof v.webkitAudioDecodedByteCount !== 'number') return;   // not Chromium: nothing to measure
+    if (typeof v0.webkitAudioDecodedByteCount !== 'number') return;   // not Chromium: nothing to measure
     var WAITS = [1, 3, 5], attempt = 0, played = 0, last = -1;
     audioTimer = setInterval(function () {
-      if (!document.body.contains(v)) { stopAudioWatch(); return; }
-      if (v.error) { stopAudioWatch(); return; }
-      if (v.webkitAudioDecodedByteCount > 0) {
-        if (attempt && $('mediaMsg')) $('mediaMsg').textContent = '第 ' + attempt + ' 次重新加载后声音恢复了。';
-        stopAudioWatch(); return;
+      var v = $('player');
+      if (!v || v.error) { stopAudioWatch(); return; }
+      if (v.webkitAudioDecodedByteCount > 0) { stopAudioWatch(); return; }
+      var sb = audioStandby;
+      if (sb && sb.readyState >= 3 && sb.webkitAudioDecodedByteCount > 0) {
+        audioStandby = null; clearInterval(audioTimer); audioTimer = 0;
+        swapIn(v, sb);
+        return;
       }
       // only count time during which the picture really advances
       if (!v.paused && !v.seeking && v.readyState >= 3 && v.currentTime !== last) played += 0.25;
       last = v.currentTime;
       if (attempt < WAITS.length && played >= WAITS[attempt]) {
         attempt++; played = 0;
-        if ($('mediaMsg')) $('mediaMsg').textContent = '没有声音，正在第 ' + attempt + ' 次重新加载（共 3 次）…';
-        var t = v.currentTime, src = v.currentSrc || v.src;
-        v.addEventListener('loadedmetadata', function once() {
-          v.removeEventListener('loadedmetadata', once);
-          try { if (t > 1) v.currentTime = t; } catch (e) {}
-          var pr = v.play(); if (pr && pr.catch) pr.catch(function () {});
-        });
-        // a fresh address each time, otherwise the browser replays its cached copy
-        v.src = src.replace(/[?&]_r=\d+/, '') + (src.indexOf('?') >= 0 ? '&' : '?') + '_r=' + attempt; v.load();
-      } else if (attempt >= WAITS.length && played >= 5) {
-        if ($('mediaMsg')) $('mediaMsg').textContent = '重新加载 3 次后仍然没有声音：这个文件多半没有浏览器能解码的音轨。点右上角“诊断”可以看到音轨编码。';
+        dropStandby();
+        audioStandby = makeStandby(v, attempt);
+      } else if (attempt >= WAITS.length && played >= 6) {
         stopAudioWatch();
+        if ($('mediaMsg') && !$('mediaMsg').textContent) $('mediaMsg').textContent = '这个视频没有声音：后台重试了 3 次都没有解码到音频，多半是音轨编码浏览器不支持。点右上角“诊断”可以看到音轨编码。';
       }
     }, 250);
   }
@@ -1009,9 +1045,10 @@ if (!window.TeslaAppStoreBridge) (function () {
         if (!box) return;
         box.hidden = !box.hidden;
         this.classList.toggle('primary', !box.hidden);
-        if (!box.hidden) startDiag(pl, url, size); else stopDiag();
+        if (!box.hidden) startDiag($('player'), url, size); else stopDiag();
       };
     }
+    state.media = { url: url, size: size };
     if (pl && pl.tagName === 'VIDEO') watchAudio(pl);
     if (pl) {
       pl.onerror = function () {
