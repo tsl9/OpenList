@@ -16,7 +16,7 @@
     "subtitle_off": "后台服务已停止（0 占用）",
     "default_enabled": true
   },
-  "version": "1.0.9",
+  "version": "1.0.10",
   "min_store_version": "2.9.0",
   "author": "OpenList Tesla",
   "glyph": "OL",
@@ -37,7 +37,7 @@
     "allowed_domains": [],
     "cgroup_memory_mb": 512
   },
-  "changelog": "v1.0.9 播放器加入诊断面板（跳转测试、实时网速、音频解码）；Emby 条目显示封面。v1.0.8 Emby 存储可自定义 User-Agent。",
+  "changelog": "v1.0.10 诊断按钮移到右上角，诊断信息半透明悬浮在视频右上角。v1.0.9 播放器诊断、Emby 封面。",
   "compatibility": {
     "platforms": [
       "infoz",

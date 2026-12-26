@@ -144,7 +144,12 @@
   .file.dir { font-weight: 600; }
   .file .thumb { width: 62px; height: 90px; flex: none; object-fit: cover; border-radius: 8px; background: var(--panel-2); }
   .file span[style] { display: contents; }
-  #diagBox dt { font-size: 15px; } #diagBox dd { font-size: 15px; }
+  .videoWrap { position: relative; }
+  /* diagnostics float over the top-right corner of the video; taps pass through to the player */
+  #diagBox { position: absolute; top: 12px; right: 12px; width: min(46%, 560px); max-height: calc(100% - 80px); overflow: hidden;
+    background: rgba(8, 12, 18, .62); color: #fff; border-radius: 12px; padding: 12px 14px; font-size: 13px; line-height: 1.45; pointer-events: none; }
+  #diagBox dl { margin: 0; display: grid; grid-template-columns: 64px 1fr; gap: 5px 10px; }
+  #diagBox dt { color: rgba(255, 255, 255, .62); } #diagBox dd { margin: 0; word-break: break-all; }
   .file svg { width: 26px; height: 26px; flex: none; color: var(--muted); }
   .file.dir svg { color: var(--accent); }
   .file[data-file]:active, .file.dir:active { background: var(--panel-2); }
@@ -293,6 +298,7 @@
   <header>
     <button class="btn sm" id="sheetBack">← 返回</button>
     <b class="grow" id="sheetTitle"></b>
+    <button class="btn sm" id="sheetDiag" hidden>诊断</button>
     <button class="btn sm primary" id="sheetSave" hidden>保存</button>
   </header>
   <div id="sheetBody"><div id="sheetContent"></div></div>
@@ -626,11 +632,16 @@ if (!window.TeslaAppStoreBridge) (function () {
     $('sheetTitle').textContent = title;
     $('sheetContent').innerHTML = html;
     $('sheetSave').hidden = !onSave;
+    $('sheetDiag').hidden = true;
     sheet.save = onSave || null;
     $('sheetBody').scrollTop = 0;
     $('sheet').classList.add('on');
   }
-  function closeSheet() { stopDiag(); $('sheet').classList.remove('on', 'wide'); $('sheetContent').innerHTML = ''; }
+  function closeSheet() {
+    stopDiag();
+    $('sheetDiag').hidden = true; $('sheetDiag').classList.remove('primary'); $('sheetDiag').onclick = null;
+    $('sheet').classList.remove('on', 'wide'); $('sheetContent').innerHTML = '';
+  }
   $('sheetBack').onclick = closeSheet;
   $('sheetSave').onclick = function () { if (sheet.save) sheet.save(); };
 
@@ -930,14 +941,12 @@ if (!window.TeslaAppStoreBridge) (function () {
       }
     }
     if (isVideo) {
-      html = '<video id="player" class="media" controls autoplay playsinline src="' + esc(url) + '"></video>' +
-        '<div class="row" style="margin-top:10px"><div class="muted small grow" id="mediaMsg"></div>' +
-        '<button class="btn sm" id="btnDiag">诊断</button></div>' +
-        '<div class="card" id="diagBox" hidden style="margin-top:12px"><dl class="kv" style="grid-template-columns:110px 1fr">' +
+      html = '<div class="videoWrap"><video id="player" class="media" controls autoplay playsinline src="' + esc(url) + '"></video>' +
+        '<div id="diagBox" hidden><dl>' +
         '<dt>文件</dt><dd id="dgFile">—</dd><dt>跳转测试</dt><dd id="dgSeek">—</dd><dt>播放状态</dt><dd id="dgState">—</dd>' +
         '<dt>缓冲</dt><dd id="dgBuf">—</dd><dt>实时网速</dt><dd id="dgSpeed">—</dd><dt>画面</dt><dd id="dgVideo">—</dd>' +
-        '<dt>声音</dt><dd id="dgAudio">—</dd></dl>' +
-        '<div class="row" style="margin-top:14px;justify-content:flex-end"><button class="btn sm" id="btnDiagRun">重新检测</button></div></div>';
+        '<dt>声音</dt><dd id="dgAudio">—</dd></dl></div></div>' +
+        '<div class="muted small" id="mediaMsg" style="margin-top:10px"></div>';
     } else if (KIND.audio.test(name)) {
       html = '<div class="card" style="text-align:center"><div style="font-size:21px;font-weight:600;margin:10px 0 22px;word-break:break-all">' +
         esc(name) + '</div><audio id="player" controls autoplay style="width:100%" src="' + esc(url) + '"></audio>' +
@@ -953,14 +962,17 @@ if (!window.TeslaAppStoreBridge) (function () {
     openSheet(name, html);
     $('sheet').classList.add('wide');
     var pl = $('player');
-    if ($('btnDiag')) {
-      $('btnDiag').onclick = function () {
+    if ($('diagBox')) {
+      // the button sits in the header; tapping it again closes the overlay,
+      // and opening it re-runs the checks
+      $('sheetDiag').hidden = false;
+      $('sheetDiag').onclick = function () {
         var box = $('diagBox');
+        if (!box) return;
         box.hidden = !box.hidden;
-        if (!box.hidden) startDiag(pl, url, size);
-        else stopDiag();
+        this.classList.toggle('primary', !box.hidden);
+        if (!box.hidden) startDiag(pl, url, size); else stopDiag();
       };
-      $('btnDiagRun').onclick = function () { startDiag(pl, url, size); };
     }
     if (pl) {
       pl.onerror = function () {
