@@ -91,6 +91,9 @@ func Init(e *gin.Engine) {
 		api.POST("/auth/login/ldap", handles.LoginLdap)
 	}
 	auth.GET("/me", handles.CurrentUser)
+	if tesla.Lean {
+		auth.GET("/tesla/thumb", handles.TeslaThumb)
+	}
 	if !tesla.Lean {
 		auth.POST("/me/update", handles.UpdateCurrent)
 		// 媒体应用密钥（每个登录用户都可以为自己的客户端签发密钥）

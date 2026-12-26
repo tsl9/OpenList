@@ -17,6 +17,7 @@
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { height: 100%; margin: 0; }
+  [hidden] { display: none !important; }
   body {
     background: var(--bg); color: var(--text);
     font: 18px/1.5 "Universal Sans", "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
@@ -141,6 +142,9 @@
   .file { display: flex; align-items: center; gap: 14px; min-height: 60px; padding: 8px 0; border-top: 1px solid var(--line); }
   .file:first-child { border-top: 0; }
   .file.dir { font-weight: 600; }
+  .file .thumb { width: 62px; height: 90px; flex: none; object-fit: cover; border-radius: 8px; background: var(--panel-2); }
+  .file span[style] { display: contents; }
+  #diagBox dt { font-size: 15px; } #diagBox dd { font-size: 15px; }
   .file svg { width: 26px; height: 26px; flex: none; color: var(--muted); }
   .file.dir svg { color: var(--accent); }
   .file[data-file]:active, .file.dir:active { background: var(--panel-2); }
@@ -626,7 +630,7 @@ if (!window.TeslaAppStoreBridge) (function () {
     $('sheetBody').scrollTop = 0;
     $('sheet').classList.add('on');
   }
-  function closeSheet() { $('sheet').classList.remove('on', 'wide'); $('sheetContent').innerHTML = ''; }
+  function closeSheet() { stopDiag(); $('sheet').classList.remove('on', 'wide'); $('sheetContent').innerHTML = ''; }
   $('sheetBack').onclick = closeSheet;
   $('sheetSave').onclick = function () { if (sheet.save) sheet.save(); };
 
@@ -785,7 +789,9 @@ if (!window.TeslaAppStoreBridge) (function () {
         var full = (path === '/' ? '' : path) + '/' + f.name;
         return '<div class="file' + (f.is_dir ? ' dir' : '') + '"' + (f.is_dir ? ' data-path="' + esc(full) + '"'
           : ' data-file="' + esc(full) + '" data-sign="' + esc(f.sign || '') + '" data-size="' + (f.size || 0) + '"') + '>' +
-          (f.is_dir ? ICON_DIR : ICON_FILE) + '<div class="grow" style="word-break:break-all">' + esc(f.name) + '</div>' +
+          (f.thumb ? '<img class="thumb" loading="lazy" alt="" src="' + esc(state.status.base_url + '/api/tesla/thumb?path=' + encodeURIComponent(full)) +
+            '" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'\'"><span style="display:none">' + (f.is_dir ? ICON_DIR : ICON_FILE) + '</span>'
+            : (f.is_dir ? ICON_DIR : ICON_FILE)) + '<div class="grow" style="word-break:break-all">' + esc(f.name) + '</div>' +
           '<span class="muted small">' + (f.is_dir ? '' : fmtSize(f.size)) + '</span></div>';
       }).join('') + (d.total > list.length ? '<div class="empty small">仅显示前 ' + list.length + ' 项，共 ' + d.total + ' 项</div>' : '');
     } catch (e) {
@@ -812,6 +818,63 @@ if (!window.TeslaAppStoreBridge) (function () {
     var enc = path.split('/').map(encodeURIComponent).join('/');
     return state.status.base_url + '/p' + enc + '?force' + (sign ? '&sign=' + encodeURIComponent(sign) : '');
   }
+  // ---- playback diagnostics: can it seek, how fast is it, is audio decoded ----
+  var diagTimer = 0;
+  function stopDiag() { clearInterval(diagTimer); diagTimer = 0; }
+  function mbps(bytesPerSec) { return (bytesPerSec * 8 / 1e6).toFixed(1) + ' Mbps（' + (bytesPerSec / 1048576).toFixed(2) + ' MB/s）'; }
+  async function seekTest(url, size) {
+    // Ask for 2 MB from the middle of the file, the same thing dragging the
+    // progress bar makes the player do.
+    if (!size) return '不知道文件大小，无法测试';
+    var from = Math.floor(size / 2), len = Math.min(2097152, size - from), t0 = performance.now();
+    try {
+      var r = await fetch(url, { headers: { Range: 'bytes=' + from + '-' + (from + len - 1) } });
+      var ttfb = performance.now() - t0, got = 0, reader = r.body.getReader(), t1 = performance.now();
+      while (got < len) { var c = await reader.read(); if (c.done) break; got += c.value.length; }
+      try { reader.cancel(); } catch (e) {}
+      var secs = Math.max((performance.now() - t1) / 1000, 0.001);
+      if (r.status === 206) return '支持跳转（206）。首包 ' + Math.round(ttfb) + ' ms，速度 ' + mbps(got / secs) +
+        (ttfb > 4000 ? '。首包很慢，拖动后会转圈比较久，这是片源响应慢。' : '');
+      if (r.status === 200) return '不支持跳转：服务器忽略了 Range，返回了整个文件（200）。拖动进度条时只能从头下载到目标位置，所以会一直转圈。';
+      return '请求失败：HTTP ' + r.status;
+    } catch (e) { return '请求失败：' + e.message; }
+  }
+  function startDiag(v, url, size) {
+    stopDiag();
+    $('dgFile').textContent = '检测中…'; $('dgSeek').textContent = '检测中…';
+    probeMedia(url).then(function (t) { if ($('dgFile')) $('dgFile').textContent = t; });
+    seekTest(url, size).then(function (t) { if ($('dgSeek')) $('dgSeek').textContent = t; });
+    var READY = ['还没有数据', '只有元数据', '只有当前帧', '可以播放', '缓冲充足'];
+    var lastBuf = -1, lastT = 0, speed = 0, playedFor = 0;
+    function bufTotal() { var n = 0; for (var i = 0; i < v.buffered.length; i++) n += v.buffered.end(i) - v.buffered.start(i); return n; }
+    function tick() {
+      if (!$('dgState')) { stopDiag(); return; }
+      var now = performance.now(), dur = isFinite(v.duration) ? v.duration : 0, ahead = 0;
+      for (var i = 0; i < v.buffered.length; i++) if (v.currentTime >= v.buffered.start(i) && v.currentTime <= v.buffered.end(i)) ahead = v.buffered.end(i) - v.currentTime;
+      $('dgState').textContent = fmtDuration(Math.floor(v.currentTime)).replace('—', '0 秒') + ' / ' + (dur ? fmtDuration(Math.floor(dur)) : '未知') + '，' +
+        (v.error ? '出错' : v.seeking ? '正在跳转（等待数据）' : v.paused ? '已暂停' : READY[v.readyState]);
+      $('dgBuf').textContent = '当前位置之后已缓冲 ' + ahead.toFixed(1) + ' 秒，共 ' + v.buffered.length + ' 段';
+      var b = bufTotal();
+      if (lastBuf >= 0 && dur && size) {
+        var bytes = Math.max(b - lastBuf, 0) * (size / dur), dt = (now - lastT) / 1000;
+        speed = speed * 0.6 + (bytes / dt) * 0.4;
+        $('dgSpeed').textContent = (speed > 1000 ? mbps(speed) : '没有在下载') + '（按缓冲增长估算）；平均码率 ' + (size * 8 / dur / 1e6).toFixed(1) + ' Mbps';
+      } else if (!dur || !size) $('dgSpeed').textContent = '等待时长信息…';
+      lastBuf = b; lastT = now;
+      var q = v.getVideoPlaybackQuality ? v.getVideoPlaybackQuality() : null;
+      $('dgVideo').textContent = v.videoWidth ? (v.videoWidth + '×' + v.videoHeight + (q ? '，丢帧 ' + q.droppedVideoFrames + ' / ' + q.totalVideoFrames : '')) : '还没有画面';
+      if (!v.paused && !v.seeking && v.readyState >= 3) playedFor++;
+      var vol = v.muted ? '播放器已静音' : '音量 ' + Math.round(v.volume * 100) + '%';
+      if (typeof v.webkitAudioDecodedByteCount === 'number') {
+        var ab = v.webkitAudioDecodedByteCount;
+        $('dgAudio').textContent = ab > 0 ? '音频在正常解码（' + vol + '）。还是没声音的话，检查播放器音量和车机 / 电脑的媒体音量。'
+          : playedFor >= 3 ? '没有解码到任何音频：这个文件的音轨编码浏览器不支持，或者没有音轨。上面“文件”一行会列出音轨编码。' : '等待播放…（' + vol + '）';
+      } else $('dgAudio').textContent = vol + '（这个浏览器不提供音频解码信息）';
+    }
+    tick();
+    diagTimer = setInterval(tick, 1000);
+  }
+
   // Looks at what the stream really is, so a failed playback can say why.
   async function probeMedia(url) {
     var r, buf;
@@ -832,7 +895,7 @@ if (!window.TeslaAppStoreBridge) (function () {
       : head.slice(0, 3) === 'FLV' ? 'FLV' : head.slice(0, 4) === 'RIFF' ? 'AVI' : '未识别';
     function has(list) { return list.some(function (k) { return text.indexOf(k) >= 0; }); }
     var v = has(['V_MPEGH/ISO/HEVC', 'hvc1', 'hev1']) ? 'H.265/HEVC' : has(['V_MPEG4/ISO/AVC', 'avc1', 'avc3']) ? 'H.264'
-      : has(['V_AV1', 'av01']) ? 'AV1' : has(['V_VP9', 'vp09']) ? 'VP9' : has(['V_MPEG2']) ? 'MPEG-2' : '';
+      : has(['V_AV1', 'av01']) ? 'AV1' : has(['V_VP9', 'vp09']) ? 'VP9' : has(['V_VP8']) ? 'VP8' : has(['V_MPEG2']) ? 'MPEG-2' : '';
     var au = [];
     if (has(['A_EAC3', 'ec-3'])) au.push('E-AC3');
     if (has(['A_AC3', 'ac-3'])) au.push('AC3');
@@ -841,12 +904,13 @@ if (!window.TeslaAppStoreBridge) (function () {
     if (has(['A_AAC', 'mp4a'])) au.push('AAC');
     if (has(['A_FLAC', 'fLaC'])) au.push('FLAC');
     if (has(['A_OPUS', 'Opus'])) au.push('Opus');
+    if (has(['A_VORBIS'])) au.push('Vorbis');
     info += ' 容器 ' + box + '，视频 ' + (v || '未在文件头找到') + '，音频 ' + (au.join(' / ') || '未在文件头找到') + '。';
     var bad = [];
-    if (v && v !== 'H.264' && v !== 'VP9') bad.push('视频编码 ' + v);
-    if (au.length && au.indexOf('AAC') < 0 && au.indexOf('Opus') < 0 && au.indexOf('FLAC') < 0) bad.push('音轨 ' + au.join('/'));
+    if (v && v !== 'H.264' && v !== 'VP9' && v !== 'VP8') bad.push('视频编码 ' + v);
+    if (au.length && au.indexOf('AAC') < 0 && au.indexOf('Opus') < 0 && au.indexOf('FLAC') < 0 && au.indexOf('Vorbis') < 0) bad.push('音轨 ' + au.join('/'));
     if (box === 'TS' || box === 'AVI' || box === 'FLV') bad.push('容器 ' + box);
-    return info + (bad.length ? ' 浏览器放不了的部分：' + bad.join('、') + '。车机一般只支持 H.264 + AAC。' : ' 编码看起来是支持的，如果仍放不了请把这行提示发给开发者。');
+    return info + (bad.length ? ' 浏览器放不了的部分：' + bad.join('、') + '。车机一般只支持 H.264 + AAC。' : ' 没有发现浏览器不支持的编码。');
   }
 
   async function openFile(path, sign, size) {
@@ -867,7 +931,13 @@ if (!window.TeslaAppStoreBridge) (function () {
     }
     if (isVideo) {
       html = '<video id="player" class="media" controls autoplay playsinline src="' + esc(url) + '"></video>' +
-        '<div class="muted small" id="mediaMsg" style="margin-top:10px"></div>';
+        '<div class="row" style="margin-top:10px"><div class="muted small grow" id="mediaMsg"></div>' +
+        '<button class="btn sm" id="btnDiag">诊断</button></div>' +
+        '<div class="card" id="diagBox" hidden style="margin-top:12px"><dl class="kv" style="grid-template-columns:110px 1fr">' +
+        '<dt>文件</dt><dd id="dgFile">—</dd><dt>跳转测试</dt><dd id="dgSeek">—</dd><dt>播放状态</dt><dd id="dgState">—</dd>' +
+        '<dt>缓冲</dt><dd id="dgBuf">—</dd><dt>实时网速</dt><dd id="dgSpeed">—</dd><dt>画面</dt><dd id="dgVideo">—</dd>' +
+        '<dt>声音</dt><dd id="dgAudio">—</dd></dl>' +
+        '<div class="row" style="margin-top:14px;justify-content:flex-end"><button class="btn sm" id="btnDiagRun">重新检测</button></div></div>';
     } else if (KIND.audio.test(name)) {
       html = '<div class="card" style="text-align:center"><div style="font-size:21px;font-weight:600;margin:10px 0 22px;word-break:break-all">' +
         esc(name) + '</div><audio id="player" controls autoplay style="width:100%" src="' + esc(url) + '"></audio>' +
@@ -883,6 +953,15 @@ if (!window.TeslaAppStoreBridge) (function () {
     openSheet(name, html);
     $('sheet').classList.add('wide');
     var pl = $('player');
+    if ($('btnDiag')) {
+      $('btnDiag').onclick = function () {
+        var box = $('diagBox');
+        box.hidden = !box.hidden;
+        if (!box.hidden) startDiag(pl, url, size);
+        else stopDiag();
+      };
+      $('btnDiagRun').onclick = function () { startDiag(pl, url, size); };
+    }
     if (pl) {
       pl.onerror = function () {
         var codes = { 1: '加载被中断', 2: '网络错误，链接可能已失效', 3: '解码失败', 4: '浏览器不接受这个视频源' };

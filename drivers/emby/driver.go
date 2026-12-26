@@ -156,13 +156,16 @@ func (d *Emby) List(ctx context.Context, dir model.Obj, args model.ListArgs) ([]
 			}
 		}
 
-		obj := &model.Object{
-			ID:       id,
-			Name:     displayName,
-			Path:     path.Join(parentPath, displayName),
-			Size:     it.Size,
-			Modified: modified,
-			IsFolder: it.IsFolder,
+		obj := &model.ObjThumb{
+			Object: model.Object{
+				ID:       id,
+				Name:     displayName,
+				Path:     path.Join(parentPath, displayName),
+				Size:     it.Size,
+				Modified: modified,
+				IsFolder: it.IsFolder,
+			},
+			Thumbnail: model.Thumbnail{Thumbnail: d.imageURL(id)},
 		}
 		if it.IsFolder {
 			obj.Size = 0
@@ -267,4 +270,13 @@ func (d *Emby) userAgent() string {
 		return ua
 	}
 	return base.UserAgent
+}
+
+// imageURL is the poster of an item, scaled down for list views.
+func (d *Emby) imageURL(id string) string {
+	if id == "" {
+		return ""
+	}
+	return fmt.Sprintf("%s/Items/%s/Images/Primary?maxHeight=360&quality=85&api_key=%s",
+		strings.TrimRight(d.URL, "/"), url.PathEscape(id), url.QueryEscape(d.token))
 }
