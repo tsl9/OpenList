@@ -156,14 +156,39 @@ curl -fsSL https://raw.githubusercontent.com/tsl9/OpenList/main/tesla/install.sh
 ### SSH 侧载（开发迭代）
 
 ```bash
-scp -O tesla/out/openlist.server-1.0.15.tpkg.tar.gz tesla/install.sh root@<车机IP>:/tmp/
+scp -O tesla/out/openlist.server-1.0.16.tpkg.tar.gz tesla/install.sh root@<车机IP>:/tmp/
 ```
 
 ```bash
-ssh root@<车机IP> 'bash /tmp/install.sh --pkg /tmp/openlist.server-1.0.15.tpkg.tar.gz'
+ssh root@<车机IP> 'bash /tmp/install.sh --pkg /tmp/openlist.server-1.0.16.tpkg.tar.gz'
 ```
 
 排错日志：`/var/log/openlist-tesla.log`（管理面板“日志”页同样内容）。
+
+## 命令面板（在车机上跑命令）
+
+管理面板的“命令”页可以从一个你自己的地址获取预设命令，手动点击以 **root** 身份在车机上执行。
+适合把常用的维护命令整理成一份清单，在车上一点就跑。
+
+- **地址**：填一个返回 JSON 的 URL，保存后点“获取”。地址会保存在设置里（随 U 盘备份）。
+- **JSON 格式**：
+
+  ```json
+  {
+    "commands": [
+      { "name": "系统信息", "time": "每次", "desc": "查看内核和运行时间", "cmd": "uname -a; uptime" }
+    ]
+  }
+  ```
+
+  `name` 名称、`time` 时间（只做展示）、`desc` 描述、`cmd` 要执行的命令。也接受顶层直接是数组，
+  以及 `command` / `description` 这些别名。
+
+- **执行**：每条命令旁有“执行”，点击后先弹出完整命令让你确认，确认后才运行，并在下方显示输出和退出码。
+  **不会自动或定时执行**，必须手动点。命令单条最长 120 秒。
+
+> 这个功能会以 root 执行来自远程地址的命令，等于把车机的最高权限交给那个地址。只填你自己、且用
+> HTTPS 的地址；用 HTTP 或不可信的地址时，中间人可以替换命令。执行前务必看清命令内容。
 
 ## 在电脑上调试
 

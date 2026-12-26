@@ -29,7 +29,7 @@ set -euo pipefail
 
 APP_ID="openlist.server"
 APP_NAME="OpenList"
-PKG_VERSION="1.0.15"
+PKG_VERSION="1.0.16"
 
 # --- paths (all overridable, which is how the test harness fakes a car) ------
 WEBAPPS="${OL_TESLA_WEBAPPS:-/usr/tesla/UI/assets/web-apps}"
@@ -414,7 +414,7 @@ do_install() {
     save_installer "$tgz"
     stop_service
     restore_from_usb
-    # 1.0.11 / 1.0.15 ran the program from the USB stick: that copy is not needed any more
+    # 1.0.11 / 1.0.16 ran the program from the USB stick: that copy is not needed any more
     if [ "$USB_OK" = 1 ]; then
         rm -rf "$HOME_DIR/app" "$USB_DATA/data/log" "$USB_DATA/data/temp" "$USB_DATA/data/config.json" 2>/dev/null || true
     fi

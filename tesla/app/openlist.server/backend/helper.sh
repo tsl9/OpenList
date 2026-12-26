@@ -52,21 +52,27 @@ ENABLED=1
 load_settings() {
     PORT=5244
     ENABLED=1
+    CMD_URL=""
     local k v
     if [ -f "$SETTINGS" ]; then
         while IFS='=' read -r k v; do
             case "$k" in
                 PORT)    [[ "$v" =~ ^[0-9]+$ ]] && [ "$v" -ge 1024 ] && [ "$v" -le 65535 ] && PORT="$v" ;;
                 ENABLED) [ "$v" = "0" ] && ENABLED=0 ;;
+                CMD_URL) CMD_URL="$v" ;;
             esac
         done < "$SETTINGS"
     fi
 }
 
 save_settings() {
-    printf 'PORT=%s\nENABLED=%s\n' "$PORT" "$ENABLED" > "$SETTINGS.tmp.$$" \
+    printf 'PORT=%s\nENABLED=%s\nCMD_URL=%s\n' "$PORT" "$ENABLED" "${CMD_URL:-}" > "$SETTINGS.tmp.$$" \
         && mv -f "$SETTINGS.tmp.$$" "$SETTINGS"
 }
+
+# Base64 argument helper: the manager UI base64-encodes URLs and command text so
+# the bridge, which splits on spaces, hands them over as a single clean token.
+b64dec() { printf '%s' "$1" | base64 -d 2>/dev/null; }
 
 pid_alive() { [[ "${1:-}" =~ ^[0-9]+$ ]] && [ "$1" -gt 1 ] && kill -0 "$1" 2>/dev/null; }
 
@@ -264,6 +270,53 @@ cmd_read_backup() {
     printf '{"ok":true,"text":%s}\n' "$(json_str "$(cat "$f")")"
 }
 
+# --- remote command panel ---------------------------------------------------
+# A convenience console for THIS rooted car: the user sets a URL that returns a
+# list of commands (name/description/cmd); the manager UI shows them and runs
+# one only when the user taps it. Nothing here runs on its own.
+cmd_cmd_get_url() {
+    load_settings
+    printf '{"ok":true,"url":%s}\n' "$(json_str "$CMD_URL")"
+}
+
+cmd_cmd_set_url() {
+    local u
+    u="$(b64dec "${1:-}")"
+    if [ -n "$u" ] && [[ "$u" != http://* ]] && [[ "$u" != https://* ]]; then
+        fail "地址必须以 http:// 或 https:// 开头"
+    fi
+    load_settings
+    CMD_URL="$u"
+    save_settings
+    printf '{"ok":true,"url":%s}\n' "$(json_str "$CMD_URL")"
+}
+
+# Fetch the command list car-side (the user's server usually sends no CORS
+# headers, so the browser cannot fetch it directly). Returns the raw body for
+# the UI to parse and display.
+cmd_cmd_fetch() {
+    load_settings
+    [ -n "$CMD_URL" ] || fail "还没有配置命令地址"
+    command -v curl >/dev/null 2>&1 || fail "车机缺少 curl"
+    local body rc=0
+    body="$(curl -fsSL -m 20 -A "openlist-tesla-cmd/1.0" "$CMD_URL" 2>/dev/null)" || rc=$?
+    [ "$rc" -eq 0 ] || fail "拉取失败（curl 退出码 $rc），检查地址和车机网络"
+    [ ${#body} -le 262144 ] || fail "命令配置过大（上限 256 KB）"
+    printf '{"ok":true,"text":%s}\n' "$(json_str "$body")"
+}
+
+# Run one command the user tapped. The command text is passed base64-encoded and
+# shown to the user before this runs; output is captured and returned.
+cmd_shell_run() {
+    local c
+    c="$(b64dec "${1:-}")"
+    [ -n "$c" ] || fail "空命令"
+    local out rc=0
+    out="$(timeout 120 /bin/bash -lc "$c" </dev/null 2>&1)" || rc=$?
+    printf '{"ok":%s,"exit_code":%d,"stdout":%s}\n' \
+        "$([ "$rc" -eq 0 ] && echo true || echo false)" "$rc" "$(json_str "$(printf '%s' "$out" | tail -c 61440)")"
+}
+
 cmd_switch() {
     load_settings
     case "$1" in
@@ -299,6 +352,10 @@ case "$ACT" in
     usb)             cmd_usb ;;
     usb-backups)     cmd_usb_backups ;;
     read-backup)     cmd_read_backup "${1#read-backup }" ;;
+    cmd-get-url)     cmd_cmd_get_url ;;
+    cmd-set-url)     cmd_cmd_set_url "${ARGS[1]:-}" ;;
+    cmd-fetch)       cmd_cmd_fetch ;;
+    shell-run)       cmd_shell_run "${ARGS[1]:-}" ;;
     switch-status)   cmd_switch status ;;
     switch-on)       cmd_switch on ;;
     switch-off)      cmd_switch off ;;

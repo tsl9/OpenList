@@ -16,7 +16,7 @@
     "subtitle_off": "后台服务已停止（0 占用）",
     "default_enabled": true
   },
-  "version": "1.0.15",
+  "version": "1.0.16",
   "min_store_version": "2.9.0",
   "author": "OpenList Tesla",
   "glyph": "OL",
@@ -37,7 +37,7 @@
     "allowed_domains": [],
     "cgroup_memory_mb": 512
   },
-  "changelog": "v1.0.15 去掉无声音时的自动重载，改为右上角手动“刷新”按钮。v1.0.13 配置自动备份到 U 盘。",
+  "changelog": "v1.0.16 新增命令面板：填入地址获取远程命令列表，手动点击以 root 执行。v1.0.15 手动刷新按钮。",
   "compatibility": {
     "platforms": [
       "infoz",

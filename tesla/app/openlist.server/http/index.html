@@ -189,6 +189,7 @@
   <button class="tab" data-tab="files"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>文件</span></button>
   <button class="tab" data-tab="api"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 7l-5 5 5 5"/><path d="M16 7l5 5-5 5"/><path d="M14 4l-4 16"/></svg><span>接入</span></button>
   <button class="tab" data-tab="logs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h7M9 8h3"/></svg><span>日志</span></button>
+  <button class="tab" data-tab="cmds"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v14H4z"/><path d="M8 10l2 2-2 2M13 14h3"/></svg><span>命令</span></button>
   <div class="foot" id="navFoot"></div>
 </nav>
 
@@ -291,6 +292,26 @@
     </div>
     <pre id="logBox" class="mono">正在加载…</pre>
   </section>
+
+  <!-- ============================== 命令 ============================== -->
+  <section id="tab-cmds">
+    <h1>命令面板</h1>
+    <div class="notice">以下命令以 <b>root</b> 身份在车机上执行，而且来自你填写的远程地址。只添加你信任的地址，执行前请看清命令内容。全部手动点击触发，不会自动运行。</div>
+    <div class="card">
+      <h2>命令来源</h2>
+      <div class="row">
+        <input type="text" id="cmdUrl" class="grow mono" placeholder="https://你的服务器/commands.json" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <button class="btn" id="btnCmdSave">保存</button>
+        <button class="btn primary" id="btnCmdFetch">获取</button>
+      </div>
+      <p class="small muted" style="margin: 12px 0 0">地址返回一个 JSON，形如
+        <span class="mono sel">{"commands":[{"name":"名称","time":"时间","desc":"描述","cmd":"要执行的命令"}]}</span></p>
+    </div>
+    <div class="card">
+      <h2>命令列表</h2>
+      <div id="cmdList"><div class="empty">保存地址后点“获取”。</div></div>
+    </div>
+  </section>
 </main>
 
 <!-- storage editor -->
@@ -388,6 +409,16 @@ if (!window.TeslaAppStoreBridge) (function () {
   }
 
   // Runs a backend/helper.sh command with root privileges through PlaidBox.
+  // Like helper() but returns the parsed object even when ok is false (a command
+  // that exits non-zero is a normal result, not an error).
+  async function helperRaw(cmd) {
+    if (!bridge || !bridge.execHost) throw new Error('PlaidBox 桥接不可用');
+    var r = await bridge.execHost(null, cmd);
+    if (!r || typeof r.stdout !== 'string') throw new Error((r && (r.message || r.raw)) || '桥接调用失败');
+    var out = r.stdout.trim();
+    try { return JSON.parse(out.slice(out.indexOf('{'))); }
+    catch (e) { throw new Error(out.slice(0, 200) || ('helper 退出码 ' + r.exit_code)); }
+  }
   async function helper(cmd) {
     if (!bridge || !bridge.execHost) throw new Error('PlaidBox 桥接不可用');
     var r = await bridge.execHost(null, cmd);
@@ -1035,6 +1066,62 @@ if (!window.TeslaAppStoreBridge) (function () {
     }
   }
 
+  // --------------------------------------------------------------- commands --
+  function b64(str) { return btoa(unescape(encodeURIComponent(str))); }
+  async function loadCmdUrl() {
+    try { $('cmdUrl').value = (await helper('cmd-get-url')).url || ''; } catch (e) {}
+  }
+  $('btnCmdSave').onclick = async function () {
+    var u = $('cmdUrl').value.trim();
+    if (u && !/^https?:\/\//i.test(u)) { toast('地址要以 http:// 或 https:// 开头'); return; }
+    if (await run('cmd-set-url ' + b64(u), '已保存')) { /* kept */ }
+  };
+  $('btnCmdFetch').onclick = async function () {
+    var u = $('cmdUrl').value.trim();
+    if (u && !/^https?:\/\//i.test(u)) { toast('地址要以 http:// 或 https:// 开头'); return; }
+    await run('cmd-set-url ' + b64(u), false);
+    loadCmds();
+  };
+  async function loadCmds() {
+    var box = $('cmdList');
+    box.innerHTML = '<div class="empty">正在获取…</div>';
+    var d;
+    try { d = await helper('cmd-fetch'); }
+    catch (e) { box.innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; return; }
+    var list;
+    try {
+      var obj = JSON.parse(d.text);
+      list = Array.isArray(obj) ? obj : (obj.commands || obj.cmds || []);
+    } catch (e) { box.innerHTML = '<div class="empty">返回的内容不是合法 JSON</div>'; return; }
+    list = list.filter(function (c) { return c && (c.cmd || c.command); });
+    state.cmds = list;
+    if (!list.length) { box.innerHTML = '<div class="empty">这个地址没有返回任何命令</div>'; return; }
+    box.innerHTML = list.map(function (c, i) {
+      var cmd = c.cmd || c.command, name = c.name || c.title || ('命令 ' + (i + 1)), desc = c.desc || c.description || '', time = c.time || c.date || '';
+      return '<div class="item" style="align-items:flex-start"><div class="grow" style="min-width:0">' +
+        '<div class="name">' + esc(name) + (time ? ' <span class="chip">' + esc(time) + '</span>' : '') + '</div>' +
+        (desc ? '<div class="small muted">' + esc(desc) + '</div>' : '') +
+        '<pre class="code mono" style="margin:8px 0 0;max-height:120px;overflow:auto">' + esc(cmd) + '</pre>' +
+        '<pre class="code mono" id="cmdOut' + i + '" hidden style="margin:8px 0 0;max-height:200px;overflow:auto"></pre>' +
+        '</div><button class="btn sm primary" data-cmd="' + i + '">执行</button></div>';
+    }).join('');
+  }
+  $('cmdList').onclick = async function (ev) {
+    var b = ev.target.closest('button[data-cmd]');
+    if (!b) return;
+    var c = (state.cmds || [])[b.dataset.cmd]; if (!c) return;
+    var cmd = c.cmd || c.command, name = c.name || c.title || '这条命令';
+    var ok = await dialog({ title: '执行 ' + name + '？', text: '将以 root 身份在车机上运行：\n\n' + cmd, ok: '执行' });
+    if (!ok) return;
+    var out = $('cmdOut' + b.dataset.cmd);
+    out.hidden = false; out.textContent = '执行中…'; b.disabled = true;
+    try {
+      var r = await helperRaw('shell-run ' + b64(cmd));
+      out.textContent = (r.stdout || '（无输出）') + '\n\n[退出码 ' + r.exit_code + ']';
+    } catch (e) { out.textContent = e.message; }
+    b.disabled = false;
+  };
+
   // ----------------------------------------------------------------- logs --
   async function loadLogs() {
     var box = $('logBox');
@@ -1055,6 +1142,7 @@ if (!window.TeslaAppStoreBridge) (function () {
       Array.prototype.forEach.call(document.querySelectorAll('section'), function (s) { s.classList.toggle('on', s.id === 'tab-' + state.tab); });
       if (state.tab === 'storage') loadStorages();
       if (state.tab === 'files') browse(state.path || '/');
+      if (state.tab === 'cmds') loadCmdUrl();
       if (state.tab === 'logs') loadLogs();
       document.querySelector('main').scrollTop = 0;
     };
