@@ -16,7 +16,7 @@
     "subtitle_off": "后台服务已停止（0 占用）",
     "default_enabled": true
   },
-  "version": "1.0.11",
+  "version": "1.0.12",
   "min_store_version": "2.9.0",
   "author": "OpenList Tesla",
   "glyph": "OL",
@@ -37,7 +37,7 @@
     "allowed_domains": [],
     "cgroup_memory_mb": 512
   },
-  "changelog": "v1.0.11 程序、配置和安装脚本统一放到 /mnt/usb/.app/openlist，重启后可离线恢复。v1.0.10 诊断信息悬浮显示。",
+  "changelog": "v1.0.12 视频开始后没有声音时自动重新加载（1、3、5 秒各一次）。v1.0.11 程序和配置统一放到 /mnt/usb/.app/openlist。",
   "compatibility": {
     "platforms": [
       "infoz",

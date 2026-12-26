@@ -28,7 +28,7 @@ set -euo pipefail
 
 APP_ID="openlist.server"
 APP_NAME="OpenList"
-PKG_VERSION="1.0.11"
+PKG_VERSION="1.0.12"
 
 # --- paths (all overridable, which is how the test harness fakes a car) ------
 WEBAPPS="${OL_TESLA_WEBAPPS:-/usr/tesla/UI/assets/web-apps}"

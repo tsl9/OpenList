@@ -638,7 +638,7 @@ if (!window.TeslaAppStoreBridge) (function () {
     $('sheet').classList.add('on');
   }
   function closeSheet() {
-    stopDiag();
+    stopDiag(); stopAudioWatch();
     $('sheetDiag').hidden = true; $('sheetDiag').classList.remove('primary'); $('sheetDiag').onclick = null;
     $('sheet').classList.remove('on', 'wide'); $('sheetContent').innerHTML = '';
   }
@@ -829,6 +829,44 @@ if (!window.TeslaAppStoreBridge) (function () {
     var enc = path.split('/').map(encodeURIComponent).join('/');
     return state.status.base_url + '/p' + enc + '?force' + (sign ? '&sign=' + encodeURIComponent(sign) : '');
   }
+  // ---- silent start: reload up to three times (after 1 s, 3 s and 5 s of playback) ----
+  // Sometimes the first load starts the picture but the audio track never
+  // comes up. Chromium reports how many audio bytes it decoded, so a video that
+  // is clearly playing with zero audio is reloaded at the same position.
+  var audioTimer = 0;
+  function stopAudioWatch() { clearInterval(audioTimer); audioTimer = 0; }
+  function watchAudio(v) {
+    stopAudioWatch();
+    if (typeof v.webkitAudioDecodedByteCount !== 'number') return;   // not Chromium: nothing to measure
+    var WAITS = [1, 3, 5], attempt = 0, played = 0, last = -1;
+    audioTimer = setInterval(function () {
+      if (!document.body.contains(v)) { stopAudioWatch(); return; }
+      if (v.error) { stopAudioWatch(); return; }
+      if (v.webkitAudioDecodedByteCount > 0) {
+        if (attempt && $('mediaMsg')) $('mediaMsg').textContent = '第 ' + attempt + ' 次重新加载后声音恢复了。';
+        stopAudioWatch(); return;
+      }
+      // only count time during which the picture really advances
+      if (!v.paused && !v.seeking && v.readyState >= 3 && v.currentTime !== last) played += 0.25;
+      last = v.currentTime;
+      if (attempt < WAITS.length && played >= WAITS[attempt]) {
+        attempt++; played = 0;
+        if ($('mediaMsg')) $('mediaMsg').textContent = '没有声音，正在第 ' + attempt + ' 次重新加载（共 3 次）…';
+        var t = v.currentTime, src = v.currentSrc || v.src;
+        v.addEventListener('loadedmetadata', function once() {
+          v.removeEventListener('loadedmetadata', once);
+          try { if (t > 1) v.currentTime = t; } catch (e) {}
+          var pr = v.play(); if (pr && pr.catch) pr.catch(function () {});
+        });
+        // a fresh address each time, otherwise the browser replays its cached copy
+        v.src = src.replace(/[?&]_r=\d+/, '') + (src.indexOf('?') >= 0 ? '&' : '?') + '_r=' + attempt; v.load();
+      } else if (attempt >= WAITS.length && played >= 5) {
+        if ($('mediaMsg')) $('mediaMsg').textContent = '重新加载 3 次后仍然没有声音：这个文件多半没有浏览器能解码的音轨。点右上角“诊断”可以看到音轨编码。';
+        stopAudioWatch();
+      }
+    }, 250);
+  }
+
   // ---- playback diagnostics: can it seek, how fast is it, is audio decoded ----
   var diagTimer = 0;
   function stopDiag() { clearInterval(diagTimer); diagTimer = 0; }
@@ -974,6 +1012,7 @@ if (!window.TeslaAppStoreBridge) (function () {
         if (!box.hidden) startDiag(pl, url, size); else stopDiag();
       };
     }
+    if (pl && pl.tagName === 'VIDEO') watchAudio(pl);
     if (pl) {
       pl.onerror = function () {
         var codes = { 1: '加载被中断', 2: '网络错误，链接可能已失效', 3: '解码失败', 4: '浏览器不接受这个视频源' };
