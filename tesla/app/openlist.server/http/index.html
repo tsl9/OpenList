@@ -155,7 +155,6 @@
   .file[data-file]:active, .file.dir:active { background: var(--panel-2); }
   #sheet.wide #sheetBody { padding: 14px; }
   #sheet.wide #sheetBody > div { max-width: none; }
-  .media.standby { position: absolute; left: 0; top: 0; opacity: 0; pointer-events: none; }
   .media { display: block; width: 100%; max-height: calc(100vh - 110px); background: #000; border-radius: 14px; object-fit: contain; }
 
   /* dialog + toast */
@@ -299,6 +298,7 @@
   <header>
     <button class="btn sm" id="sheetBack">← 返回</button>
     <b class="grow" id="sheetTitle"></b>
+    <button class="btn sm" id="sheetRefresh" hidden>刷新</button>
     <button class="btn sm" id="sheetDiag" hidden>诊断</button>
     <button class="btn sm primary" id="sheetSave" hidden>保存</button>
   </header>
@@ -634,6 +634,7 @@ if (!window.TeslaAppStoreBridge) (function () {
     $('sheetContent').innerHTML = html;
     $('sheetSave').hidden = !onSave;
     $('sheetDiag').hidden = true;
+    $('sheetRefresh').hidden = true;
     sheet.save = onSave || null;
     $('sheetBody').scrollTop = 0;
     $('sheet').classList.add('on');
@@ -641,6 +642,7 @@ if (!window.TeslaAppStoreBridge) (function () {
   function closeSheet() {
     stopDiag(); stopAudioWatch();
     $('sheetDiag').hidden = true; $('sheetDiag').classList.remove('primary'); $('sheetDiag').onclick = null;
+    $('sheetRefresh').hidden = true; $('sheetRefresh').onclick = null;
     $('sheet').classList.remove('on', 'wide'); $('sheetContent').innerHTML = '';
   }
   $('sheetBack').onclick = closeSheet;
@@ -830,77 +832,40 @@ if (!window.TeslaAppStoreBridge) (function () {
     var enc = path.split('/').map(encodeURIComponent).join('/');
     return state.status.base_url + '/p' + enc + '?force' + (sign ? '&sign=' + encodeURIComponent(sign) : '');
   }
-  // ---- silent start: repair in the background, up to three tries ----
-  // Sometimes the first load starts the picture but the audio never comes up.
-  // The playing video is left alone. A second, invisible player fetches the
-  // stream again (after 1 s, 3 s and 5 s of silent playback); as soon as one of
-  // them really decodes audio it is lined up with the current position and
-  // swapped in. Nothing reloads on screen, and if all tries fail the picture
-  // just keeps playing as it was.
-  var audioTimer = 0, audioStandby = null;
-  function dropStandby() {
-    var sb = audioStandby; audioStandby = null;
-    if (!sb) return;
-    try { sb.pause(); sb.removeAttribute('src'); sb.load(); } catch (e) {}
-    if (sb.parentNode) sb.parentNode.removeChild(sb);
-  }
-  function stopAudioWatch() { clearInterval(audioTimer); audioTimer = 0; dropStandby(); }
-  function makeStandby(v, n) {
-    var sb = document.createElement('video'), src = v.currentSrc || v.src;
-    sb.className = 'media standby';
-    sb.muted = true; sb.playsInline = true; sb.preload = 'auto';
-    sb.addEventListener('loadedmetadata', function () {
-      try { if (v.currentTime > 1) sb.currentTime = v.currentTime; } catch (e) {}
-      var pr = sb.play(); if (pr && pr.catch) pr.catch(function () {});
+  // ---- manual refresh ----
+  // Reloads the stream at the current position. Nothing does this automatically:
+  // the player is only ever reloaded when the viewer taps the button.
+  var refreshCount = 0;
+  function refreshMedia() {
+    var v = $('player');
+    if (!v) return;
+    var t = v.currentTime, wasPaused = v.paused, src = v.currentSrc || v.src;
+    v.addEventListener('loadedmetadata', function once() {
+      v.removeEventListener('loadedmetadata', once);
+      try { if (t > 1) v.currentTime = t; } catch (e) {}
+      if (!wasPaused) { var pr = v.play(); if (pr && pr.catch) pr.catch(function () {}); }
     });
-    // a fresh address each time, otherwise the browser replays its cached copy
-    sb.src = src.replace(/[?&]_r=\d+/, '') + (src.indexOf('?') >= 0 ? '&' : '?') + '_r=' + n;
-    v.parentNode.insertBefore(sb, v.nextSibling);
-    return sb;
+    if ($('mediaMsg')) $('mediaMsg').textContent = '';
+    // a fresh address, otherwise the browser replays its cached copy
+    v.src = src.replace(/[?&]_r=\d+/, '') + (src.indexOf('?') >= 0 ? '&' : '?') + '_r=' + (++refreshCount);
+    v.load();
   }
-  function swapIn(v, sb) {
-    var done = false;
-    function finish() {
-      if (done) return; done = true;
-      if (!document.body.contains(v) || !document.body.contains(sb)) return;
-      sb.volume = v.volume; sb.muted = v.muted; sb.playbackRate = v.playbackRate;
-      sb.controls = true; sb.onerror = v.onerror;
-      if (v.paused) sb.pause(); else { var pr = sb.play(); if (pr && pr.catch) pr.catch(function () {}); }
-      v.pause(); v.removeAttribute('id'); sb.id = 'player'; sb.className = 'media';
-      v.parentNode.removeChild(v);
-      try { v.removeAttribute('src'); v.load(); } catch (e) {}
-      if ($('diagBox') && !$('diagBox').hidden && state.media) startDiag(sb, state.media.url, state.media.size);
-    }
-    sb.addEventListener('seeked', finish);
-    setTimeout(finish, 1500);
-    try { sb.currentTime = v.currentTime; } catch (e) { finish(); }
-  }
-  function watchAudio(v0) {
+  // Only a hint, no action: tell the viewer when the picture runs without sound.
+  var audioTimer = 0;
+  function stopAudioWatch() { clearInterval(audioTimer); audioTimer = 0; }
+  function watchAudio() {
     stopAudioWatch();
-    if (typeof v0.webkitAudioDecodedByteCount !== 'number') return;   // not Chromium: nothing to measure
-    var WAITS = [1, 3, 5], attempt = 0, played = 0, last = -1;
+    var played = 0, last = -1;
     audioTimer = setInterval(function () {
       var v = $('player');
-      if (!v || v.error) { stopAudioWatch(); return; }
-      if (v.webkitAudioDecodedByteCount > 0) { stopAudioWatch(); return; }
-      var sb = audioStandby;
-      if (sb && sb.readyState >= 3 && sb.webkitAudioDecodedByteCount > 0) {
-        audioStandby = null; clearInterval(audioTimer); audioTimer = 0;
-        swapIn(v, sb);
-        return;
-      }
-      // only count time during which the picture really advances
-      if (!v.paused && !v.seeking && v.readyState >= 3 && v.currentTime !== last) played += 0.25;
+      if (!v || v.error || typeof v.webkitAudioDecodedByteCount !== 'number' || v.webkitAudioDecodedByteCount > 0) { stopAudioWatch(); return; }
+      if (!v.paused && !v.seeking && v.readyState >= 3 && v.currentTime !== last) played += 0.5;
       last = v.currentTime;
-      if (attempt < WAITS.length && played >= WAITS[attempt]) {
-        attempt++; played = 0;
-        dropStandby();
-        audioStandby = makeStandby(v, attempt);
-      } else if (attempt >= WAITS.length && played >= 6) {
+      if (played >= 3) {
         stopAudioWatch();
-        if ($('mediaMsg') && !$('mediaMsg').textContent) $('mediaMsg').textContent = '这个视频没有声音：后台重试了 3 次都没有解码到音频，多半是音轨编码浏览器不支持。点右上角“诊断”可以看到音轨编码。';
+        if ($('mediaMsg') && !$('mediaMsg').textContent) $('mediaMsg').textContent = '画面在播放但没有声音。可以点右上角“刷新”重新加载；如果刷新后仍然没有，多半是音轨编码浏览器不支持（“诊断”里能看到）。';
       }
-    }, 250);
+    }, 500);
   }
 
   // ---- playback diagnostics: can it seek, how fast is it, is audio decoded ----
@@ -1048,8 +1013,11 @@ if (!window.TeslaAppStoreBridge) (function () {
         if (!box.hidden) startDiag($('player'), url, size); else stopDiag();
       };
     }
-    state.media = { url: url, size: size };
-    if (pl && pl.tagName === 'VIDEO') watchAudio(pl);
+    if (pl) {
+      $('sheetRefresh').hidden = false;
+      $('sheetRefresh').onclick = refreshMedia;
+    }
+    if (pl && pl.tagName === 'VIDEO') watchAudio();
     if (pl) {
       pl.onerror = function () {
         var codes = { 1: '加载被中断', 2: '网络错误，链接可能已失效', 3: '解码失败', 4: '浏览器不接受这个视频源' };

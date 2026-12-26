@@ -16,7 +16,7 @@
     "subtitle_off": "后台服务已停止（0 占用）",
     "default_enabled": true
   },
-  "version": "1.0.14",
+  "version": "1.0.15",
   "min_store_version": "2.9.0",
   "author": "OpenList Tesla",
   "glyph": "OL",
@@ -37,7 +37,7 @@
     "allowed_domains": [],
     "cgroup_memory_mb": 512
   },
-  "changelog": "v1.0.14 无声音时改为后台修复：画面不再刷新，备用播放器取到声音后无缝切换。v1.0.13 配置自动备份到 U 盘。",
+  "changelog": "v1.0.15 去掉无声音时的自动重载，改为右上角手动“刷新”按钮。v1.0.13 配置自动备份到 U 盘。",
   "compatibility": {
     "platforms": [
       "infoz",
