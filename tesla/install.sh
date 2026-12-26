@@ -6,7 +6,8 @@
 #
 # What it does, using only reversible in-memory bind mounts (zero writes to the
 # read-only root filesystem, exactly the mechanism PlaidBox uses):
-#   1. unpacks the app package to the persistent partition (/opt/games),
+#   1. unpacks the app package to /mnt/usb/.app/openlist (created if missing),
+#      together with its settings and a copy of this installer,
 #   2. overlays the stock Chromium WebApp directory with a copy that also
 #      contains OpenList, so an "OpenList" icon appears in the car's app bar,
 #   3. starts the background OpenList service (reachable by other in-car apps at
@@ -18,8 +19,8 @@
 # Qt plugins such as allplay-tesla need). So this one script works across AMD
 # (infoz) and Intel (ice) cars and firmware versions.
 #
-# Re-run the same command any time to upgrade or to restore after a reboot
-# (settings and storage live on the persistent partition and are kept).
+# Re-run the same command any time to upgrade. After a reboot run the saved
+# copy, which needs no network:  bash /mnt/usb/.app/openlist/install.sh
 # Uninstall with:  ... | bash -s -- --uninstall
 #
 # Requires: a car you have root on, in Park. Run as root.
@@ -27,20 +28,29 @@ set -euo pipefail
 
 APP_ID="openlist.server"
 APP_NAME="OpenList"
-PKG_VERSION="1.0.10"
+PKG_VERSION="1.0.11"
 
 # --- paths (all overridable, which is how the test harness fakes a car) ------
 WEBAPPS="${OL_TESLA_WEBAPPS:-/usr/tesla/UI/assets/web-apps}"
 VARS="${OL_TESLA_VARS:-/etc/sandbox.d/vars}"
 RUN="${OL_TESLA_RUN:-/run/openlist-tesla}"
-PERSIST="${OL_TESLA_PERSIST:-/opt/games/usr/${APP_ID}}"
-DATA="${OL_TESLA_DATA:-/opt/games/var/Plugin.${APP_ID}}"
+# Everything that must survive a reboot lives in one folder on the USB stick:
+#   app/   the unpacked program        data/        settings, database, storages
+#   pkg/   the package it came from    install.sh   this script (offline restore)
+HOME_DIR="${OL_TESLA_HOME:-/mnt/usb/.app/openlist}"
+PERSIST="${OL_TESLA_PERSIST:-$HOME_DIR/app}"
+DATA="${OL_TESLA_DATA:-$HOME_DIR/data}"
+PKG_DIR="$HOME_DIR/pkg"
+# where earlier versions kept their files (migrated on first run)
+OLD_PERSIST="${OL_TESLA_OLD_PERSIST:-/opt/games/usr/${APP_ID}}"
+OLD_DATA="${OL_TESLA_OLD_DATA:-/opt/games/var/Plugin.${APP_ID}}"
 SVC_DIR="$RUN/services/$APP_ID"
 SV_BIN="${OL_TESLA_SV:-sv}"
 GET_DV="${OL_TESLA_GET_DV:-/usr/local/bin/get-local-dv}"
 SV_RUN_DIR="${OL_TESLA_SV_RUN_DIR:-/etc/sv}"
 BRIDGE_PORT="${OL_TESLA_BRIDGE_PORT:-5245}"
 DEFAULT_URL="https://raw.githubusercontent.com/tsl9/OpenList/main/tesla/dist"
+SELF_URL="${OL_TESLA_SELF_URL:-https://raw.githubusercontent.com/tsl9/OpenList/main/tesla/install.sh}"
 
 # --- options ----------------------------------------------------------------
 MODE="install"
@@ -49,6 +59,7 @@ BASE_URL="$DEFAULT_URL"
 DO_RELOAD=1
 PORT_OVERRIDE=""
 PURGE=0
+FORCE_UPDATE=0
 FAKE="${OL_TESLA_FAKE:-0}"
 
 usage() {
@@ -57,6 +68,9 @@ OpenList for Tesla installer
 
   install.sh [options]
     --pkg FILE       install from a local .tpkg.tar.gz instead of downloading
+    --home DIR       folder that holds program, data and this script
+                     (default: /mnt/usb/.app/openlist, created if missing)
+    --update         download the package again even if a saved copy exists
     --url BASE       download base URL (default: $DEFAULT_URL)
     --port N         HTTP port for the OpenList service (default: 5244)
     --no-reload      do not restart QtCar (icon appears after the next restart)
@@ -69,6 +83,8 @@ EOF
 while [ $# -gt 0 ]; do
     case "$1" in
         --pkg) PKG_FILE="${2:-}"; shift 2 ;;
+        --home) HOME_DIR="${2:-}"; PERSIST="$HOME_DIR/app"; DATA="$HOME_DIR/data"; PKG_DIR="$HOME_DIR/pkg"; shift 2 ;;
+        --update) FORCE_UPDATE=1; shift ;;
         --url) BASE_URL="${2:-}"; shift 2 ;;
         --port) PORT_OVERRIDE="${2:-}"; shift 2 ;;
         --no-reload) DO_RELOAD=0; shift ;;
@@ -126,14 +142,25 @@ escape_cgroup() {
 }
 
 # ---------------------------------------------------------------- package ----
+# True when this script is the saved copy inside HOME_DIR (offline restore),
+# as opposed to being piped from the network (install / upgrade).
+running_saved_copy() {
+    local self="${BASH_SOURCE[0]:-}"
+    [ -n "$self" ] && [ -f "$self" ] && [ "$(cd "$(dirname "$self")" 2>/dev/null && pwd -P)" = "$(cd "$HOME_DIR" 2>/dev/null && pwd -P)" ]
+}
+
 fetch_pkg() {
-    local dst="$RUN/pkg/${APP_ID}-${PKG_VERSION}.tpkg.tar.gz"
+    local name="${APP_ID}-${PKG_VERSION}.tpkg.tar.gz"
+    local dst="$RUN/pkg/$name"
     mkdir -p "$RUN/pkg"
     if [ -n "$PKG_FILE" ]; then
         [ -f "$PKG_FILE" ] || die "package not found: $PKG_FILE"
         cp -f "$PKG_FILE" "$dst"
+    elif [ "$FORCE_UPDATE" != 1 ] && running_saved_copy && [ -s "$PKG_DIR/$name" ]; then
+        say "using the saved package $PKG_DIR/$name"
+        cp -f "$PKG_DIR/$name" "$dst"
     else
-        local url="$BASE_URL/${APP_ID}-${PKG_VERSION}.tpkg.tar.gz"
+        local url="$BASE_URL/$name"
         say "downloading $url"
         if command -v curl >/dev/null 2>&1; then
             curl -fL --retry 3 -o "$dst.part" "$url" || die "download failed (use --pkg to sideload over SSH instead)"
@@ -145,6 +172,62 @@ fetch_pkg() {
         mv -f "$dst.part" "$dst"
     fi
     echo "$dst"
+}
+
+# The USB stick is usually exFAT: no owners, modes or links, so copy plainly.
+copy_tree() {
+    cp -R "$1" "$2" 2>/dev/null || cp -r "$1" "$2"
+}
+
+prepare_home() {
+    local parent
+    parent="$(dirname "$HOME_DIR")"
+    mkdir -p "$HOME_DIR" 2>/dev/null || true
+    if [ ! -d "$HOME_DIR" ] || ! ( : > "$HOME_DIR/.write-test" ) 2>/dev/null; then
+        die "cannot create or write $HOME_DIR - is the USB stick plugged in and mounted? (or choose another folder with --home DIR)"
+    fi
+    rm -f "$HOME_DIR/.write-test"
+    mkdir -p "$PKG_DIR" "$DATA"
+    # First run after an older version: bring settings and storages along.
+    if [ ! -e "$DATA/data/data.db" ] && [ -d "$OLD_DATA" ] && [ "$OLD_DATA" != "$DATA" ]; then
+        say "moving existing settings from $OLD_DATA"
+        cp -R "$OLD_DATA"/. "$DATA"/ 2>/dev/null || cp -r "$OLD_DATA"/. "$DATA"/ || warn "could not copy old settings"
+    fi
+}
+
+# Keep the package, this installer and a short how-to next to the data, so the
+# car can be restored after a reboot without any network.
+save_installer() {
+    local tgz="$1" name
+    name="$(basename "$tgz")"
+    find "$PKG_DIR" -maxdepth 1 -name "${APP_ID}-*.tpkg.tar.gz" ! -name "$name" -delete 2>/dev/null || true
+    [ -s "$PKG_DIR/$name" ] && cmp -s "$tgz" "$PKG_DIR/$name" || cp -f "$tgz" "$PKG_DIR/$name"
+    local self="${BASH_SOURCE[0]:-}"
+    if running_saved_copy; then
+        :
+    elif [ -n "$self" ] && [ -f "$self" ]; then
+        cp -f "$self" "$HOME_DIR/install.sh"
+    elif command -v curl >/dev/null 2>&1; then
+        curl -fsSL -m 60 -o "$HOME_DIR/install.sh.part" "$SELF_URL" && mv -f "$HOME_DIR/install.sh.part" "$HOME_DIR/install.sh" \
+            || { rm -f "$HOME_DIR/install.sh.part"; warn "could not save a copy of the installer to $HOME_DIR"; }
+    fi
+    cat > "$HOME_DIR/README.txt" <<EOT
+OpenList for Tesla $PKG_VERSION  -  everything lives in this folder ($HOME_DIR)
+
+  app/         the program
+  data/        settings, database, configured storages  (keep this!)
+  pkg/         the installed package
+  install.sh   installer
+
+After a car reboot (no network needed):
+  bash $HOME_DIR/install.sh
+
+Upgrade to the latest version (needs network):
+  curl -fsSL $SELF_URL | bash
+
+Uninstall (keeps data/):
+  bash $HOME_DIR/install.sh --uninstall
+EOT
 }
 
 unpack_pkg() {
@@ -161,7 +244,7 @@ unpack_pkg() {
     mkdir -p "$(dirname "$PERSIST")"
     chmod -R u+w "$PERSIST" 2>/dev/null || true
     rm -rf "$PERSIST"
-    mv -f "$top" "$PERSIST"
+    copy_tree "$top" "$PERSIST" || die "cannot write $PERSIST"
     rm -rf "$tmp"
     chmod 755 "$PERSIST/bin/openlist" "$PERSIST/service/run" 2>/dev/null || true
     printf '%s-tesla.%s\n' "v4.2.10" "$PKG_VERSION" > "$PERSIST/VERSION" 2>/dev/null || true
@@ -293,10 +376,14 @@ do_install() {
     fi
     escape_cgroup
     mkdir -p "$RUN"
+    prepare_home
     local tgz
     tgz="$(fetch_pkg)"
-    say "installing $APP_NAME $PKG_VERSION"
+    say "installing $APP_NAME $PKG_VERSION into $HOME_DIR"
     unpack_pkg "$tgz"
+    save_installer "$tgz"
+    # earlier versions kept the program on the internal partition
+    if [ -d "$OLD_PERSIST" ] && [ "$OLD_PERSIST" != "$PERSIST" ]; then rm -rf "$OLD_PERSIST" 2>/dev/null || true; fi
     snapshot_stock
     build_overlay
     start_service
@@ -308,9 +395,10 @@ do_install() {
 $APP_NAME is installed.
   • Tap the "$APP_NAME" icon in the car's app drawer to open the manager.
   • Other in-car apps can call it at http://127.0.0.1:${port:-5244}
-  • It auto-restarts if it crashes. After a car reboot, run this command again
-    to restore it (your storage and settings are kept).
-  • Uninstall:  this-command -- --uninstall
+  • It auto-restarts if it crashes.
+  • Program, settings and this installer are in $HOME_DIR
+  • After a car reboot run:  bash $HOME_DIR/install.sh   (no network needed)
+  • Uninstall:               bash $HOME_DIR/install.sh --uninstall
 EOF
 }
 
@@ -328,10 +416,11 @@ do_uninstall() {
     chmod -R u+w "$PERSIST" 2>/dev/null || true
     rm -rf "$PERSIST"
     if [ "$PURGE" = 1 ]; then
-        rm -rf "$DATA"
+        rm -rf "$DATA" "$PKG_DIR" "$HOME_DIR/install.sh" "$HOME_DIR/README.txt"
+        rmdir "$HOME_DIR" 2>/dev/null || true
         say "stored config and data deleted"
     else
-        say "kept stored config and data in $DATA (use --purge to delete)"
+        say "kept settings, package and installer in $HOME_DIR (use --purge to delete them too)"
     fi
     reload_launcher
     say "done: the app bar and sandbox are back to stock (fully restored on reboot regardless)."

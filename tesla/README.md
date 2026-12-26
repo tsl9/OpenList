@@ -124,8 +124,24 @@ curl -fsSL https://raw.githubusercontent.com/tsl9/OpenList/main/tesla/install.sh
 | `--uninstall` | 卸载叠加层与服务，恢复原厂（保留已配置的存储和数据） |
 | `--purge` | 配合 `--uninstall`，连同数据一起删除 |
 
-**重启车机后**：bind mount 和服务会消失（存储和设置在持久分区里保留），再执行一次同样的命令即可在几秒内恢复。
-这与 allplay-tesla 的模型一致。彻底卸载：
+**所有东西都在 U 盘的一个目录里**（不存在会自动创建，可用 `--home 目录` 改位置）：
+
+```text
+/mnt/usb/.app/openlist/
+├── app/         程序本体
+├── data/        设置、数据库、已配置的存储（要保留的就是它）
+├── pkg/         安装包
+├── install.sh   安装脚本
+└── README.txt   常用命令
+```
+
+**重启车机后**：bind mount 和服务会消失，执行 U 盘里保存的脚本即可恢复，不需要网络：
+
+```bash
+bash /mnt/usb/.app/openlist/install.sh
+```
+
+从旧版本升级时，原先在 `/opt/games` 里的设置会自动搬过来。U 盘拔掉后服务读不到数据，会无法工作。彻底卸载：
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/tsl9/OpenList/main/tesla/install.sh | bash -s -- --uninstall
@@ -134,11 +150,11 @@ curl -fsSL https://raw.githubusercontent.com/tsl9/OpenList/main/tesla/install.sh
 ### SSH 侧载（开发迭代）
 
 ```bash
-scp -O tesla/out/openlist.server-1.0.10.tpkg.tar.gz tesla/install.sh root@<车机IP>:/tmp/
+scp -O tesla/out/openlist.server-1.0.11.tpkg.tar.gz tesla/install.sh root@<车机IP>:/tmp/
 ```
 
 ```bash
-ssh root@<车机IP> 'bash /tmp/install.sh --pkg /tmp/openlist.server-1.0.10.tpkg.tar.gz'
+ssh root@<车机IP> 'bash /tmp/install.sh --pkg /tmp/openlist.server-1.0.11.tpkg.tar.gz'
 ```
 
 排错日志：`/var/log/openlist-tesla.log`（管理面板“日志”页同样内容）。
