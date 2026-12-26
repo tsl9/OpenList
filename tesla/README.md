@@ -139,6 +139,8 @@ curl -fsSL https://raw.githubusercontent.com/tsl9/OpenList/main/tesla/install.sh
 - **启动时从 U 盘恢复**：运行安装脚本时，如果 U 盘上的备份和车机上的不一致，就用 U 盘的覆盖车机的；但车机上有还没存到 U 盘的改动时，保留车机的。
 - **没有 U 盘也能装能用**，只是没有备份，重启后要联网重装。
 
+这套"车机运行、U 盘备份"的规则整理成了一份通用规范，其他车机程序可以直接照做：[USB-BACKUP-SPEC.md](USB-BACKUP-SPEC.md)。
+
 **重启车机后**：bind mount 和服务会消失，执行 U 盘里保存的脚本即可恢复，不需要网络：
 
 ```bash
