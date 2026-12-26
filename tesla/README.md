@@ -124,16 +124,20 @@ curl -fsSL https://raw.githubusercontent.com/tsl9/OpenList/main/tesla/install.sh
 | `--uninstall` | 卸载叠加层与服务，恢复原厂（保留已配置的存储和数据） |
 | `--purge` | 配合 `--uninstall`，连同数据一起删除 |
 
-**所有东西都在 U 盘的一个目录里**（不存在会自动创建，可用 `--home 目录` 改位置）：
+**程序在车机上运行，U 盘只放备份**。程序在 `/opt/games/usr/openlist.server`，设置在
+`/opt/games/var/Plugin.openlist.server`。U 盘上（目录不存在会自动创建，可用 `--home 目录` 改位置）：
 
 ```text
 /mnt/usb/.app/openlist/
-├── app/         程序本体
-├── data/        设置、数据库、已配置的存储（要保留的就是它）
 ├── pkg/         安装包
 ├── install.sh   安装脚本
+├── data/        设置和已配置存储的备份
 └── README.txt   常用命令
 ```
+
+- **配置一变就备份**：后台服务发现设置或存储有改动并稳定下来后，把数据库的一致性快照和端口设置存到 U 盘。U 盘没插或不可写时跳过，等能写了再补存。
+- **启动时从 U 盘恢复**：运行安装脚本时，如果 U 盘上的备份和车机上的不一致，就用 U 盘的覆盖车机的；但车机上有还没存到 U 盘的改动时，保留车机的。
+- **没有 U 盘也能装能用**，只是没有备份，重启后要联网重装。
 
 **重启车机后**：bind mount 和服务会消失，执行 U 盘里保存的脚本即可恢复，不需要网络：
 
@@ -141,7 +145,7 @@ curl -fsSL https://raw.githubusercontent.com/tsl9/OpenList/main/tesla/install.sh
 bash /mnt/usb/.app/openlist/install.sh
 ```
 
-从旧版本升级时，原先在 `/opt/games` 里的设置会自动搬过来。U 盘拔掉后服务读不到数据，会无法工作。彻底卸载：
+彻底卸载：
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/tsl9/OpenList/main/tesla/install.sh | bash -s -- --uninstall
@@ -150,11 +154,11 @@ curl -fsSL https://raw.githubusercontent.com/tsl9/OpenList/main/tesla/install.sh
 ### SSH 侧载（开发迭代）
 
 ```bash
-scp -O tesla/out/openlist.server-1.0.12.tpkg.tar.gz tesla/install.sh root@<车机IP>:/tmp/
+scp -O tesla/out/openlist.server-1.0.13.tpkg.tar.gz tesla/install.sh root@<车机IP>:/tmp/
 ```
 
 ```bash
-ssh root@<车机IP> 'bash /tmp/install.sh --pkg /tmp/openlist.server-1.0.12.tpkg.tar.gz'
+ssh root@<车机IP> 'bash /tmp/install.sh --pkg /tmp/openlist.server-1.0.13.tpkg.tar.gz'
 ```
 
 排错日志：`/var/log/openlist-tesla.log`（管理面板“日志”页同样内容）。

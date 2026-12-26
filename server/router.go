@@ -93,6 +93,7 @@ func Init(e *gin.Engine) {
 	auth.GET("/me", handles.CurrentUser)
 	if tesla.Lean {
 		auth.GET("/tesla/thumb", handles.TeslaThumb)
+		auth.POST("/tesla/backup", handles.TeslaBackup)
 	}
 	if !tesla.Lean {
 		auth.POST("/me/update", handles.UpdateCurrent)

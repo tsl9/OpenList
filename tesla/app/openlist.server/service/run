@@ -26,6 +26,8 @@ HELPER="$APP_DIR/backend/helper.sh"
 BRIDGE_BIN="$SVC_DIR/openlist"
 BRIDGE_PORT="${OPENLIST_TESLA_BRIDGE_PORT:-5245}"
 BRIDGE_PID_FILE="$SVC_DIR/bridge.pid"
+USB_HOME="${OPENLIST_TESLA_USB_HOME:-/mnt/usb/.app/openlist}"
+USB_DATA="$USB_HOME/data"
 
 mkdir -p "$SVC_DIR" "$DATA_DIR" "$OL_DATA"
 chmod 700 "$DATA_DIR" 2>/dev/null || true
@@ -138,6 +140,68 @@ stop_child() {
     rm -f "$CHILD_PID_FILE" "$ENDPOINT"
 }
 
+# --- backup of the configuration to the USB stick ----------------------------
+# The program and its data live on the car. Whenever the configuration changes,
+# a copy goes to the USB stick (if one is plugged in and writable), so that a
+# reinstall or another start-up can be seeded from it.
+BACKED_SIG=""
+PENDING_SIG=""
+LAST_BACKUP=0
+
+config_sig() {
+    stat -c '%n %Y %s' "$OL_DATA/data.db" "$OL_DATA/data.db-wal" "$SETTINGS" 2>/dev/null | tr '\n' ';'
+}
+
+usb_writable() {
+    mkdir -p "$USB_DATA/data" 2>/dev/null || return 1
+    ( : > "$USB_DATA/.write-test" ) 2>/dev/null || return 1
+    rm -f "$USB_DATA/.write-test"
+}
+
+do_backup() {
+    child_alive || return 1
+    command -v curl >/dev/null 2>&1 || return 1
+    usb_writable || return 1
+    # A consistent snapshot made by OpenList itself (copying data.db while it is
+    # open would race with its write-ahead log).
+    local snap="$DATA_DIR/backup.snapshot.db" out
+    out="$(curl -s -m 30 -X POST -H 'Content-Type: application/json' \
+        -d "{\"path\":\"$snap\"}" "http://127.0.0.1:${PORT}/api/tesla/backup" 2>/dev/null)" || return 1
+    case "$out" in *'"code":200'*) ;; *) return 1 ;; esac
+    [ -s "$snap" ] || return 1
+    cp -f "$snap" "$USB_DATA/data/data.db.tmp" && mv -f "$USB_DATA/data/data.db.tmp" "$USB_DATA/data/data.db" || { rm -f "$snap"; return 1; }
+    rm -f "$snap" "$USB_DATA/data/data.db-wal" "$USB_DATA/data/data.db-shm"
+    [ -f "$SETTINGS" ] && cp -f "$SETTINGS" "$USB_DATA/settings.env"
+    local stamp
+    stamp="$(date +%s)"
+    printf '%s\n' "$stamp" > "$USB_DATA/backup.stamp" && printf '%s\n' "$stamp" > "$DATA_DIR/backup.stamp"
+    sync "$USB_DATA/data/data.db" 2>/dev/null || true
+    log "settings saved to $USB_DATA"
+}
+
+backup_tick() {
+    local cur now
+    cur="$(config_sig)"
+    [ -n "$cur" ] || return 0
+    if [ "$cur" = "$BACKED_SIG" ]; then
+        return 0
+    fi
+    # changes the stick has not seen yet: remember that across restarts
+    [ -e "$DATA_DIR/backup.dirty" ] || : > "$DATA_DIR/backup.dirty"
+    if [ "$cur" != "$PENDING_SIG" ]; then
+        PENDING_SIG="$cur"      # still changing: wait until it settles
+        return 0
+    fi
+    now="$(date +%s)"
+    [ $((now - LAST_BACKUP)) -ge 20 ] || return 0
+    if do_backup; then
+        BACKED_SIG="$(config_sig)"
+        PENDING_SIG=""
+        LAST_BACKUP="$now"
+        rm -f "$DATA_DIR/backup.dirty"
+    fi
+}
+
 # The service log lives on tmpfs: keep only its tail once it grows too large.
 trim_log() {
     [ -f "$SVC_LOG" ] || return 0
@@ -221,6 +285,9 @@ while true; do
             start_bridge || true
         fi
         write_heartbeat
+    fi
+    if [ $((TICK % 10)) -eq 5 ]; then
+        backup_tick
     fi
     if [ $((TICK % 240)) -eq 0 ]; then
         trim_log
