@@ -16,7 +16,7 @@
     "subtitle_off": "后台服务已停止（0 占用）",
     "default_enabled": true
   },
-  "version": "1.0.16",
+  "version": "1.0.17",
   "min_store_version": "2.9.0",
   "author": "OpenList Tesla",
   "glyph": "OL",
@@ -37,7 +37,7 @@
     "allowed_domains": [],
     "cgroup_memory_mb": 512
   },
-  "changelog": "v1.0.16 新增命令面板：填入地址获取远程命令列表，手动点击以 root 执行。v1.0.15 手动刷新按钮。",
+  "changelog": "v1.0.17 首页改为文件（含上传）；命令改为本地命令库，可从地址导入、起别名、增改删。v1.0.16 命令面板。",
   "compatibility": {
     "platforms": [
       "infoz",

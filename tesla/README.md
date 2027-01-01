@@ -13,7 +13,7 @@
 | 一键安装 | `install.sh` | 自包含安装脚本：下载、叠加 WebApp 目录（应用栏加图标）、启动服务、重启 QtCar；可卸载还原。不依赖 PlaidBox、不需要固件偏移量 |
 | 后台服务 | `app/openlist.server/service/run` | 伴生服务。守护 OpenList 进程，崩溃自动拉起，写心跳和服务发现文件；非 PlaidBox 环境下顺带拉起管理面板桥接 |
 | 精简版 OpenList | `go build -tags tesla` | 见下方「精简了什么」 |
-| 管理面板 | `app/openlist.server/http/index.html` | 应用栏图标打开的 WebApp（行驶中也可打开）：播放视频 / 音频、启停 / 重启、改端口、添加 / 编辑 / 启停 / 删除存储、一键挂载 U 盘、从 U 盘导入存储配置、浏览文件、看日志 |
+| 管理面板 | `app/openlist.server/http/index.html` | 应用栏图标打开的 WebApp（行驶中也可打开）：上传、播放视频 / 音频、启停 / 重启、改端口、添加 / 编辑 / 启停 / 删除存储、一键挂载 U 盘、从 U 盘导入存储配置、浏览文件、看日志 |
 | 管理桥接 | `openlist tesla-bridge`（`cmd/tesla_bridge.go`） | 独立安装时给管理面板提供 `execHost` 的轻量 HTTP 桥接（只允许调用 `helper.sh` 子命令，仅车机本机可达）；装了 PlaidBox 则改用其桥接 |
 | 特权脚本 | `app/openlist.server/backend/helper.sh` | 管理面板经桥接调用；同时接入 PlaidBox 顶栏「快捷开关」 |
 
@@ -156,39 +156,28 @@ curl -fsSL https://raw.githubusercontent.com/tsl9/OpenList/main/tesla/install.sh
 ### SSH 侧载（开发迭代）
 
 ```bash
-scp -O tesla/out/openlist.server-1.0.16.tpkg.tar.gz tesla/install.sh root@<车机IP>:/tmp/
+scp -O tesla/out/openlist.server-1.0.17.tpkg.tar.gz tesla/install.sh root@<车机IP>:/tmp/
 ```
 
 ```bash
-ssh root@<车机IP> 'bash /tmp/install.sh --pkg /tmp/openlist.server-1.0.16.tpkg.tar.gz'
+ssh root@<车机IP> 'bash /tmp/install.sh --pkg /tmp/openlist.server-1.0.17.tpkg.tar.gz'
 ```
 
 排错日志：`/var/log/openlist-tesla.log`（管理面板“日志”页同样内容）。
 
-## 命令面板（在车机上跑命令）
+## 命令面板（本地命令组）
 
-管理面板的“命令”页可以从一个你自己的地址获取预设命令，手动点击以 **root** 身份在车机上执行。
-适合把常用的维护命令整理成一份清单，在车上一点就跑。
+管理面板的“命令”页把命令按**组**保存在车机本地（随 U 盘备份），每条以 **root** 身份手动执行。
 
-- **地址**：填一个返回 JSON 的 URL，保存后点“获取”。地址会保存在设置里（随 U 盘备份）。
-- **JSON 格式**：
+- **从地址获取**：填一个返回 JSON 的地址（车机侧拉取），给下载的这一组起个名字，勾选要保存的命令，存为一个命令组。
+  JSON 形如 `{"name":"组名","commands":[{"name":"名称","time":"时间","desc":"描述","cmd":"要执行的命令"}]}`，
+  顶层直接是命令数组也可以；`command`/`description` 等别名都接受。
+- **新建组 / 重命名 / 删除组**：手动建空组、改组名、删整组。
+- **组内命令**：逐条添加、编辑（别名 / 描述 / 时间 / 命令）、删除。
+- **执行**：每条命令点“执行”会先弹出完整命令确认再运行；每组有“一键执行”，确认后依次运行组内所有命令。
+  各条下方分别显示输出和退出码。**不会自动或定时执行**；单条最长 120 秒。
 
-  ```json
-  {
-    "commands": [
-      { "name": "系统信息", "time": "每次", "desc": "查看内核和运行时间", "cmd": "uname -a; uptime" }
-    ]
-  }
-  ```
-
-  `name` 名称、`time` 时间（只做展示）、`desc` 描述、`cmd` 要执行的命令。也接受顶层直接是数组，
-  以及 `command` / `description` 这些别名。
-
-- **执行**：每条命令旁有“执行”，点击后先弹出完整命令让你确认，确认后才运行，并在下方显示输出和退出码。
-  **不会自动或定时执行**，必须手动点。命令单条最长 120 秒。
-
-> 这个功能会以 root 执行来自远程地址的命令，等于把车机的最高权限交给那个地址。只填你自己、且用
-> HTTPS 的地址；用 HTTP 或不可信的地址时，中间人可以替换命令。执行前务必看清命令内容。
+> 命令以 root 执行。从地址导入时只填你自己、且用 HTTPS 的地址；HTTP 或不可信地址可能被中间人替换命令。执行前务必看清内容。
 
 ## 在电脑上调试
 

@@ -22,6 +22,7 @@ SVC_DIR="${OPENLIST_TESLA_SVC_DIR:-${RUN_DIR}/services/${APP_ID}}"
 SVC_LOG="${OPENLIST_TESLA_LOG:-/var/log/appstore-svc-${APP_ID}.log}"
 CTL="${OPENLIST_TESLA_CTL:-${STORE_DIR}/bin/appstore-ctl.sh}"
 SETTINGS="$DATA_DIR/settings.env"
+CMDS_FILE="$DATA_DIR/commands.json"
 OL_DATA="$DATA_DIR/data"
 SW_JSON="$RUN_DIR/switches/${APP_ID}.json"
 
@@ -294,6 +295,27 @@ cmd_cmd_set_url() {
 # Fetch the command list car-side (the user's server usually sends no CORS
 # headers, so the browser cannot fetch it directly). Returns the raw body for
 # the UI to parse and display.
+# Local command library: a JSON array the user keeps on the car (backed up to
+# the USB stick). Saved remote commands and hand-written ones live here.
+cmd_cmds_get() {
+    local body='[]'
+    [ -f "$CMDS_FILE" ] && [ -s "$CMDS_FILE" ] && body="$(cat "$CMDS_FILE")"
+    printf '{"ok":true,"text":%s}\n' "$(json_str "$body")"
+}
+
+cmd_cmds_save() {
+    local body
+    body="$(b64dec "${1:-}")"
+    [ -n "$body" ] || body='[]'
+    [ ${#body} -le 262144 ] || fail "命令库过大（上限 256 KB）"
+    case "$body" in
+        \[*) ;;
+        *) fail "命令库必须是 JSON 数组" ;;
+    esac
+    printf '%s' "$body" > "$CMDS_FILE.tmp.$$" && mv -f "$CMDS_FILE.tmp.$$" "$CMDS_FILE"
+    printf '{"ok":true}\n'
+}
+
 cmd_cmd_fetch() {
     load_settings
     [ -n "$CMD_URL" ] || fail "还没有配置命令地址"
@@ -355,6 +377,8 @@ case "$ACT" in
     cmd-get-url)     cmd_cmd_get_url ;;
     cmd-set-url)     cmd_cmd_set_url "${ARGS[1]:-}" ;;
     cmd-fetch)       cmd_cmd_fetch ;;
+    cmds-get)        cmd_cmds_get ;;
+    cmds-save)       cmd_cmds_save "${ARGS[1]:-}" ;;
     shell-run)       cmd_shell_run "${ARGS[1]:-}" ;;
     switch-status)   cmd_switch status ;;
     switch-on)       cmd_switch on ;;

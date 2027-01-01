@@ -184,18 +184,18 @@
     <svg viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="12" fill="#1890ff"/><path d="M12 17a3 3 0 0 1 3-3h7l3 3h8a3 3 0 0 1 3 3v11a3 3 0 0 1-3 3H15a3 3 0 0 1-3-3z" fill="#fff"/><path d="M18 26h12M18 30h8" stroke="#1890ff" stroke-width="2.4" stroke-linecap="round"/></svg>
     <div><b>OpenList</b><small>车机网盘服务</small></div>
   </div>
-  <button class="tab on" data-tab="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg><span>概览</span></button>
+  <button class="tab on" data-tab="files"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>文件</span></button>
   <button class="tab" data-tab="storage"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.300 8-3V6"/><path d="M4 12v6c0 1.700 3.600 3 8 3s8-1.300 8-3v-6"/></svg><span>存储</span></button>
-  <button class="tab" data-tab="files"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>文件</span></button>
+  <button class="tab" data-tab="cmds"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v14H4z"/><path d="M8 10l2 2-2 2M13 14h3"/></svg><span>命令</span></button>
+  <button class="tab" data-tab="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg><span>概览</span></button>
   <button class="tab" data-tab="api"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 7l-5 5 5 5"/><path d="M16 7l5 5-5 5"/><path d="M14 4l-4 16"/></svg><span>接入</span></button>
   <button class="tab" data-tab="logs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h7M9 8h3"/></svg><span>日志</span></button>
-  <button class="tab" data-tab="cmds"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v14H4z"/><path d="M8 10l2 2-2 2M13 14h3"/></svg><span>命令</span></button>
   <div class="foot" id="navFoot"></div>
 </nav>
 
 <main>
   <!-- ============================== 概览 ============================== -->
-  <section id="tab-home" class="on">
+  <section id="tab-home">
     <div id="bridgeWarn" class="notice bad" hidden>连不上管理桥接（127.0.0.1:5245）。在电脑上通过 SSH 隧道访问时，需要同时转发 5244 和 5245 两个端口。</div>
 
     <div class="card">
@@ -258,8 +258,14 @@
   </section>
 
   <!-- ============================== 文件 ============================== -->
-  <section id="tab-files">
-    <h1>文件</h1>
+  <section id="tab-files" class="on">
+    <div class="row" style="margin-bottom: 18px">
+      <h1 class="grow" style="margin: 0">文件</h1>
+      <button class="btn sm" id="btnFilesRefresh">刷新</button>
+      <button class="btn sm primary" id="btnUpload">上传</button>
+      <input type="file" id="fileInput" multiple hidden>
+    </div>
+    <div id="uploadBox"></div>
     <div class="card">
       <div class="crumbs" id="crumbs"></div>
       <div id="fileList"><div class="empty">正在加载…</div></div>
@@ -295,22 +301,13 @@
 
   <!-- ============================== 命令 ============================== -->
   <section id="tab-cmds">
-    <h1>命令面板</h1>
-    <div class="notice">以下命令以 <b>root</b> 身份在车机上执行，而且来自你填写的远程地址。只添加你信任的地址，执行前请看清命令内容。全部手动点击触发，不会自动运行。</div>
-    <div class="card">
-      <h2>命令来源</h2>
-      <div class="row">
-        <input type="text" id="cmdUrl" class="grow mono" placeholder="https://你的服务器/commands.json" autocomplete="off" autocapitalize="off" spellcheck="false">
-        <button class="btn" id="btnCmdSave">保存</button>
-        <button class="btn primary" id="btnCmdFetch">获取</button>
-      </div>
-      <p class="small muted" style="margin: 12px 0 0">地址返回一个 JSON，形如
-        <span class="mono sel">{"commands":[{"name":"名称","time":"时间","desc":"描述","cmd":"要执行的命令"}]}</span></p>
+    <div class="row" style="margin-bottom: 18px">
+      <h1 class="grow" style="margin: 0">命令组</h1>
+      <button class="btn sm" id="btnCmdImport">从地址获取</button>
+      <button class="btn sm primary" id="btnCmdNew">新建组</button>
     </div>
-    <div class="card">
-      <h2>命令列表</h2>
-      <div id="cmdList"><div class="empty">保存地址后点“获取”。</div></div>
-    </div>
+    <div class="notice">命令以 <b>root</b> 身份在车机上执行。命令按组保存在车机本地（随 U 盘备份）：可从地址下载一个 JSON 作为一组，每组可逐条编辑、逐条执行，也可一键顺序执行整组。执行前请看清命令内容，全部手动点击触发。</div>
+    <div id="cmdList"><div class="empty">正在加载…</div></div>
   </section>
 </main>
 
@@ -361,7 +358,7 @@ if (!window.TeslaAppStoreBridge) (function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
   var bridge = window.TeslaAppStoreBridge;
-  var state = { status: null, busyUntil: 0, tab: 'home', portDirty: false };
+  var state = { status: null, busyUntil: 0, tab: 'files', portDirty: false };
 
   // ------------------------------------------------------------ helpers --
   function esc(s) {
@@ -843,6 +840,49 @@ if (!window.TeslaAppStoreBridge) (function () {
       box.innerHTML = '<div class="empty">' + esc(e.message) + '</div>';
     }
   }
+  $('btnFilesRefresh').onclick = function () { browse(state.path || '/'); };
+  $('btnUpload').onclick = function () { $('fileInput').click(); };
+  $('fileInput').onchange = function () { var fs = Array.prototype.slice.call(this.files); this.value = ''; if (fs.length) uploadFiles(fs); };
+  // Upload each file with PUT /api/fs/put (File-Path header, raw body), showing
+  // per-file progress. No login in the lean build, so no token is needed.
+  function uploadFiles(files) {
+    var box = $('uploadBox');
+    box.innerHTML = files.map(function (f, i) {
+      return '<div class="card" id="up' + i + '" style="margin-bottom:12px"><div class="row"><div class="grow name" style="word-break:break-all">' + esc(f.name) + '</div>' +
+        '<span class="small muted" id="upPct' + i + '">等待…</span></div>' +
+        '<div style="height:8px;border-radius:6px;background:var(--panel-2);margin-top:10px;overflow:hidden"><div id="upBar' + i + '" style="height:100%;width:0;background:var(--accent);transition:width .2s"></div></div></div>';
+    }).join('');
+    var dir = state.path || '/';
+    var done = 0;
+    files.forEach(function (f, i) {
+      var target = (dir === '/' ? '' : dir) + '/' + f.name;
+      var xhr = new XMLHttpRequest();
+      xhr.open('PUT', state.status.base_url + '/api/fs/put');
+      xhr.setRequestHeader('File-Path', encodeURIComponent(target));
+      xhr.setRequestHeader('As-Task', 'false');
+      if (f.lastModified) xhr.setRequestHeader('Last-Modified', String(f.lastModified));
+      xhr.upload.onprogress = function (e) {
+        if (!e.lengthComputable) return;
+        var pct = Math.round(e.loaded / e.total * 100);
+        var bar = $('upBar' + i), t = $('upPct' + i);
+        if (bar) bar.style.width = pct + '%';
+        if (t) t.textContent = pct + '%';
+      };
+      xhr.onreadystatechange = function () {
+        if (xhr.readyState !== 4) return;
+        var t = $('upPct' + i), card = $('up' + i);
+        var ok = false, msg = '';
+        try { var j = JSON.parse(xhr.responseText); ok = j.code === 200; msg = j.message || ''; } catch (e) { msg = 'HTTP ' + xhr.status; }
+        if (t) t.textContent = ok ? '完成' : ('失败：' + msg);
+        if (card) card.style.borderColor = ok ? 'var(--ok)' : 'var(--bad)';
+        done++;
+        if (done === files.length) { browse(state.path || '/'); setTimeout(function () { if ($('uploadBox')) $('uploadBox').innerHTML = ''; }, 4000); }
+      };
+      xhr.onerror = function () { var t = $('upPct' + i); if (t) t.textContent = '失败：网络错误'; done++; };
+      xhr.send(f);
+    });
+  }
+
   $('crumbs').onclick = $('fileList').onclick = function (ev) {
     var el = ev.target.closest('[data-path]');
     if (el) { browse(el.dataset.path); return; }
@@ -1067,59 +1107,162 @@ if (!window.TeslaAppStoreBridge) (function () {
   }
 
   // --------------------------------------------------------------- commands --
+  // Local library of command GROUPS kept on the car (backed up to USB). A group
+  // has a name and a list of root commands; the user runs one, or the whole
+  // group in order, only by tapping and confirming. Nothing runs on its own.
   function b64(str) { return btoa(unescape(encodeURIComponent(str))); }
-  async function loadCmdUrl() {
-    try { $('cmdUrl').value = (await helper('cmd-get-url')).url || ''; } catch (e) {}
+  function normCmd(c) {
+    return { name: c.name || c.title || '', time: c.time || c.date || '', desc: c.desc || c.description || '', cmd: c.cmd || c.command || '' };
   }
-  $('btnCmdSave').onclick = async function () {
-    var u = $('cmdUrl').value.trim();
-    if (u && !/^https?:\/\//i.test(u)) { toast('地址要以 http:// 或 https:// 开头'); return; }
-    if (await run('cmd-set-url ' + b64(u), '已保存')) { /* kept */ }
-  };
-  $('btnCmdFetch').onclick = async function () {
-    var u = $('cmdUrl').value.trim();
-    if (u && !/^https?:\/\//i.test(u)) { toast('地址要以 http:// 或 https:// 开头'); return; }
-    await run('cmd-set-url ' + b64(u), false);
-    loadCmds();
-  };
+  // Accepts the new group format and migrates the old flat array.
+  function toGroups(arr) {
+    if (!Array.isArray(arr)) return [];
+    if (arr.length && arr[0] && Array.isArray(arr[0].cmds)) {
+      return arr.map(function (g) { return { name: g.name || '未命名组', url: g.url || '', cmds: (g.cmds || []).map(normCmd).filter(function (c) { return c.cmd; }) }; });
+    }
+    var flat = arr.map(normCmd).filter(function (c) { return c.cmd; });
+    return flat.length ? [{ name: '我的命令', url: '', cmds: flat }] : [];
+  }
   async function loadCmds() {
     var box = $('cmdList');
-    box.innerHTML = '<div class="empty">正在获取…</div>';
-    var d;
-    try { d = await helper('cmd-fetch'); }
-    catch (e) { box.innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; return; }
-    var list;
-    try {
-      var obj = JSON.parse(d.text);
-      list = Array.isArray(obj) ? obj : (obj.commands || obj.cmds || []);
-    } catch (e) { box.innerHTML = '<div class="empty">返回的内容不是合法 JSON</div>'; return; }
-    list = list.filter(function (c) { return c && (c.cmd || c.command); });
-    state.cmds = list;
-    if (!list.length) { box.innerHTML = '<div class="empty">这个地址没有返回任何命令</div>'; return; }
-    box.innerHTML = list.map(function (c, i) {
-      var cmd = c.cmd || c.command, name = c.name || c.title || ('命令 ' + (i + 1)), desc = c.desc || c.description || '', time = c.time || c.date || '';
-      return '<div class="item" style="align-items:flex-start"><div class="grow" style="min-width:0">' +
-        '<div class="name">' + esc(name) + (time ? ' <span class="chip">' + esc(time) + '</span>' : '') + '</div>' +
-        (desc ? '<div class="small muted">' + esc(desc) + '</div>' : '') +
-        '<pre class="code mono" style="margin:8px 0 0;max-height:120px;overflow:auto">' + esc(cmd) + '</pre>' +
-        '<pre class="code mono" id="cmdOut' + i + '" hidden style="margin:8px 0 0;max-height:200px;overflow:auto"></pre>' +
-        '</div><button class="btn sm primary" data-cmd="' + i + '">执行</button></div>';
+    box.innerHTML = '<div class="empty">正在加载…</div>';
+    try { state.groups = toGroups(JSON.parse((await helper('cmds-get')).text || '[]')); }
+    catch (e) { state.groups = []; }
+    renderCmds();
+  }
+  async function saveCmds() { await helper('cmds-save ' + b64(JSON.stringify(state.groups || []))); }
+  function renderCmds() {
+    var box = $('cmdList'), groups = state.groups || [];
+    if (!groups.length) { box.innerHTML = '<div class="empty">还没有命令组。点右上角“新建组”，或“从地址获取”下载一个。</div>'; return; }
+    box.innerHTML = groups.map(function (g, gi) {
+      var rows = (g.cmds || []).map(function (c, ci) {
+        return '<div class="item" style="align-items:flex-start" data-g="' + gi + '" data-c="' + ci + '"><div class="grow" style="min-width:0">' +
+          '<div class="name">' + esc(c.name || '（未命名）') + (c.time ? ' <span class="chip">' + esc(c.time) + '</span>' : '') + '</div>' +
+          (c.desc ? '<div class="small muted">' + esc(c.desc) + '</div>' : '') +
+          '<pre class="code mono" style="margin:8px 0 0;max-height:120px;overflow:auto">' + esc(c.cmd) + '</pre>' +
+          '<pre class="code mono cmdout" hidden style="margin:8px 0 0;max-height:200px;overflow:auto"></pre>' +
+          '</div><div style="display:flex;flex-direction:column;gap:8px">' +
+          '<button class="btn sm primary" data-act="run" data-g="' + gi + '" data-c="' + ci + '">执行</button>' +
+          '<button class="btn sm" data-act="edit" data-g="' + gi + '" data-c="' + ci + '">编辑</button>' +
+          '<button class="btn sm danger" data-act="del" data-g="' + gi + '" data-c="' + ci + '">删除</button></div></div>';
+      }).join('') || '<div class="empty">这个组还没有命令</div>';
+      return '<div class="card"><div class="row" style="margin-bottom:12px">' +
+        '<h2 class="grow" style="margin:0">' + esc(g.name || '未命名组') + ' <span class="chip">' + (g.cmds ? g.cmds.length : 0) + ' 条</span></h2>' +
+        '<button class="btn sm primary" data-act="runall" data-g="' + gi + '">一键执行</button>' +
+        '<button class="btn sm" data-act="add" data-g="' + gi + '">添加</button>' +
+        '<button class="btn sm" data-act="rename" data-g="' + gi + '">重命名</button>' +
+        '<button class="btn sm danger" data-act="delgroup" data-g="' + gi + '">删除组</button></div>' + rows + '</div>';
     }).join('');
   }
-  $('cmdList').onclick = async function (ev) {
-    var b = ev.target.closest('button[data-cmd]');
-    if (!b) return;
-    var c = (state.cmds || [])[b.dataset.cmd]; if (!c) return;
-    var cmd = c.cmd || c.command, name = c.name || c.title || '这条命令';
-    var ok = await dialog({ title: '执行 ' + name + '？', text: '将以 root 身份在车机上运行：\n\n' + cmd, ok: '执行' });
-    if (!ok) return;
-    var out = $('cmdOut' + b.dataset.cmd);
-    out.hidden = false; out.textContent = '执行中…'; b.disabled = true;
+  // editor sheet for one command
+  function editCmd(c, onSave) {
+    openSheet(c && c.cmd ? '编辑命令' : '新建命令',
+      '<div class="card">' +
+      '<div class="field"><label>别名 / 名称</label><input type="text" id="ecName" value="' + esc((c && c.name) || '') + '" autocomplete="off" spellcheck="false"></div>' +
+      '<div class="field"><label>描述 <small>可留空</small></label><input type="text" id="ecDesc" value="' + esc((c && c.desc) || '') + '" autocomplete="off" spellcheck="false"></div>' +
+      '<div class="field"><label>时间 <small>只做展示，可留空</small></label><input type="text" id="ecTime" value="' + esc((c && c.time) || '') + '" autocomplete="off" spellcheck="false"></div>' +
+      '<div class="field"><label>命令 <i>*</i></label><textarea id="ecCmd" class="mono" spellcheck="false" style="min-height:120px">' + esc((c && c.cmd) || '') + '</textarea>' +
+      '<div class="help">以 root 身份在车机上执行。</div></div></div>',
+      function () {
+        var out = { name: $('ecName').value.trim(), desc: $('ecDesc').value.trim(), time: $('ecTime').value.trim(), cmd: $('ecCmd').value.trim() };
+        if (!out.cmd) { toast('命令不能为空'); return; }
+        onSave(out); closeSheet();
+      });
+  }
+  async function runOne(cmd, outEl) {
+    outEl.hidden = false; outEl.textContent = '执行中…';
     try {
       var r = await helperRaw('shell-run ' + b64(cmd));
-      out.textContent = (r.stdout || '（无输出）') + '\n\n[退出码 ' + r.exit_code + ']';
-    } catch (e) { out.textContent = e.message; }
-    b.disabled = false;
+      outEl.textContent = (r.stdout || '（无输出）') + '\n\n[退出码 ' + r.exit_code + ']';
+      return r.exit_code === 0;
+    } catch (e) { outEl.textContent = e.message; return false; }
+  }
+  $('btnCmdNew').onclick = async function () {
+    var name = await dialog({ title: '新建命令组', text: '给这个组起个名字。', input: true, placeholder: '组名', ok: '创建' });
+    if (name === null) return;
+    state.groups = (state.groups || []).concat([{ name: name.trim() || '新命令组', url: '', cmds: [] }]);
+    await saveCmds(); renderCmds();
+  };
+  $('cmdList').onclick = async function (ev) {
+    var b = ev.target.closest('button[data-act]');
+    if (!b) return;
+    var gi = Number(b.dataset.g), ci = b.dataset.c != null ? Number(b.dataset.c) : -1;
+    var g = (state.groups || [])[gi]; if (!g) return;
+    var act = b.dataset.act;
+    if (act === 'delgroup') {
+      if (!await dialog({ title: '删除整个组？', text: g.name + '（' + (g.cmds ? g.cmds.length : 0) + ' 条命令）', ok: '删除' })) return;
+      state.groups.splice(gi, 1); await saveCmds(); renderCmds(); toast('已删除'); return;
+    }
+    if (act === 'rename') {
+      var n = await dialog({ title: '重命名', text: '组名', input: true, placeholder: g.name, ok: '保存' });
+      if (n === null) return;
+      g.name = n.trim() || g.name; await saveCmds(); renderCmds(); return;
+    }
+    if (act === 'add') {
+      editCmd(null, async function (c) { g.cmds = (g.cmds || []).concat([c]); await saveCmds(); renderCmds(); toast('已添加'); }); return;
+    }
+    if (act === 'runall') {
+      if (!g.cmds || !g.cmds.length) { toast('这个组是空的'); return; }
+      if (!await dialog({ title: '一键执行 ' + g.name + '？', text: '将依次以 root 运行这个组里的 ' + g.cmds.length + ' 条命令。', ok: '全部执行' })) return;
+      b.disabled = true;
+      var rows = $('cmdList').querySelectorAll('.item[data-g="' + gi + '"]');
+      for (var i = 0; i < g.cmds.length; i++) {
+        var out = rows[i] && rows[i].querySelector('.cmdout');
+        if (out) { out.scrollIntoView({ block: 'nearest' }); await runOne(g.cmds[i].cmd, out); }
+      }
+      b.disabled = false; toast('整组执行完毕'); return;
+    }
+    var c = (g.cmds || [])[ci]; if (!c) return;
+    if (act === 'edit') { editCmd(c, async function (nc) { g.cmds[ci] = nc; await saveCmds(); renderCmds(); toast('已保存'); }); return; }
+    if (act === 'del') {
+      if (!await dialog({ title: '删除这条命令？', text: c.name || c.cmd, ok: '删除' })) return;
+      g.cmds.splice(ci, 1); await saveCmds(); renderCmds(); toast('已删除'); return;
+    }
+    if (act === 'run') {
+      if (!await dialog({ title: '执行 ' + (c.name || '这条命令') + '？', text: '将以 root 身份在车机上运行：\n\n' + c.cmd, ok: '执行' })) return;
+      var row = b.closest('.item'), out = row && row.querySelector('.cmdout');
+      if (out) { b.disabled = true; await runOne(c.cmd, out); b.disabled = false; }
+    }
+  };
+
+  // ---- download a JSON from a URL as a new named group ----
+  async function loadCmdUrl() { try { state.cmdUrl = (await helper('cmd-get-url')).url || ''; } catch (e) { state.cmdUrl = ''; } }
+  $('btnCmdImport').onclick = function () {
+    openSheet('从地址获取命令组',
+      '<div class="card"><div class="field"><label>地址</label>' +
+      '<input type="text" id="imUrl" class="mono" value="' + esc(state.cmdUrl || '') + '" placeholder="https://你的服务器/commands.json" autocomplete="off" spellcheck="false">' +
+      '<div class="help">返回 JSON（车机侧拉取），形如 {"name":"组名","commands":[{"name":"名称","cmd":"要执行的命令"}]}；也接受顶层直接是命令数组。只填你信任的地址。</div></div>' +
+      '<div class="field"><label>组名 <i>*</i></label><input type="text" id="imName" placeholder="给下载的这一组起个名字" autocomplete="off" spellcheck="false"></div>' +
+      '<div class="row"><button class="btn primary" id="imFetch">下载并解析</button></div></div>' +
+      '<div class="card" id="imListCard" hidden><h2>勾选要保存的命令</h2><div id="imList"></div>' +
+      '<div class="row" style="margin-top:14px;justify-content:flex-end"><button class="btn primary" id="imSave">保存为命令组</button></div></div>');
+    $('imFetch').onclick = async function () {
+      var u = $('imUrl').value.trim();
+      if (u && !/^https?:\/\//i.test(u)) { toast('地址要以 http:// 或 https:// 开头'); return; }
+      await run('cmd-set-url ' + b64(u), false); state.cmdUrl = u;
+      var box = $('imList'); $('imListCard').hidden = false; box.innerHTML = '<div class="empty">正在下载…</div>';
+      var d; try { d = await helper('cmd-fetch'); } catch (e) { box.innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; return; }
+      var o, arr;
+      try { o = JSON.parse(d.text); arr = Array.isArray(o) ? o : (o.commands || o.cmds || []); } catch (e) { box.innerHTML = '<div class="empty">返回的不是合法 JSON</div>'; return; }
+      if (o && o.name && !$('imName').value.trim()) $('imName').value = o.name;
+      state.remote = arr.map(normCmd).filter(function (c) { return c.cmd; });
+      if (!state.remote.length) { box.innerHTML = '<div class="empty">这个地址没有返回任何命令</div>'; return; }
+      box.innerHTML = state.remote.map(function (c, i) {
+        return '<label class="item" style="align-items:flex-start;cursor:pointer"><input type="checkbox" data-im="' + i + '" checked style="width:22px;height:22px;margin-top:4px;flex:none">' +
+          '<div class="grow" style="min-width:0"><div class="name">' + esc(c.name || '（未命名）') + (c.time ? ' <span class="chip">' + esc(c.time) + '</span>' : '') + '</div>' +
+          (c.desc ? '<div class="small muted">' + esc(c.desc) + '</div>' : '') +
+          '<pre class="code mono" style="margin:8px 0 0;max-height:100px;overflow:auto">' + esc(c.cmd) + '</pre></div></label>';
+      }).join('');
+    };
+    $('sheetContent').addEventListener('click', function (ev) {
+      if (!ev.target.closest || !ev.target.closest('#imSave')) return;
+      var name = $('imName').value.trim();
+      if (!name) { toast('给这一组起个名字'); return; }
+      var picks = Array.prototype.slice.call($('imList').querySelectorAll('input[data-im]:checked')).map(function (el) { return state.remote[Number(el.dataset.im)]; });
+      if (!picks.length) { toast('没有勾选命令'); return; }
+      state.groups = (state.groups || []).concat([{ name: name, url: state.cmdUrl || '', cmds: picks }]);
+      saveCmds().then(function () { closeSheet(); renderCmds(); toast('已保存为命令组“' + name + '”（' + picks.length + ' 条）'); });
+    });
   };
 
   // ----------------------------------------------------------------- logs --
@@ -1142,7 +1285,7 @@ if (!window.TeslaAppStoreBridge) (function () {
       Array.prototype.forEach.call(document.querySelectorAll('section'), function (s) { s.classList.toggle('on', s.id === 'tab-' + state.tab); });
       if (state.tab === 'storage') loadStorages();
       if (state.tab === 'files') browse(state.path || '/');
-      if (state.tab === 'cmds') loadCmdUrl();
+      if (state.tab === 'cmds') { loadCmdUrl(); loadCmds(); }
       if (state.tab === 'logs') loadLogs();
       document.querySelector('main').scrollTop = 0;
     };
@@ -1172,6 +1315,11 @@ if (!window.TeslaAppStoreBridge) (function () {
   if (!bridge) $('bridgeWarn').hidden = false;
   initTheme();
   poll();
+  // the default tab is 文件: load it once the service is up
+  (function waitThenBrowse() {
+    if (state.status && state.status.running) { browse(state.path || '/'); return; }
+    setTimeout(waitThenBrowse, 500);
+  })();
   setInterval(poll, 4000);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) poll(); });
 })();
