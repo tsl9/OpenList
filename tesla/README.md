@@ -156,14 +156,24 @@ curl -fsSL https://raw.githubusercontent.com/tsl9/OpenList/main/tesla/install.sh
 ### SSH 侧载（开发迭代）
 
 ```bash
-scp -O tesla/out/openlist.server-1.0.18.tpkg.tar.gz tesla/install.sh root@<车机IP>:/tmp/
+scp -O tesla/out/openlist.server-1.0.19.tpkg.tar.gz tesla/install.sh root@<车机IP>:/tmp/
 ```
 
 ```bash
-ssh root@<车机IP> 'bash /tmp/install.sh --pkg /tmp/openlist.server-1.0.18.tpkg.tar.gz'
+ssh root@<车机IP> 'bash /tmp/install.sh --pkg /tmp/openlist.server-1.0.19.tpkg.tar.gz'
 ```
 
 排错日志：`/var/log/openlist-tesla.log`（管理面板“日志”页同样内容）。
+
+## 服务自愈
+
+后台服务（OpenList + 管理桥接）偶尔会被车机的各种服务顺带杀掉，只剩应用图标和 UI。现在做了三重恢复：
+
+- **互相看护**：管理桥接是**独立进程**（不随主服务一起死），它每 5 秒检查主服务并在其缺失时拉起；主服务也会拉起桥接。只要其中一个还活着，另一个就会在几秒内恢复。
+- **打开 UI 时检测**：打开应用发现服务没运行（但你没有手动停止它），会自动通过桥接拉起，顶部也有“启动服务”按钮可手动触发。
+- **尊重手动停止**：你在面板里点了“停止”后不会被自动拉起，直到你再点“启动”。
+
+只有主服务和桥接同时被杀、或车机重启清空了内存挂载时，才需要重新运行一次安装命令。
 
 ## 命令面板（本地命令组）
 

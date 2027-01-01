@@ -194,6 +194,10 @@
 </nav>
 
 <main>
+  <div id="svcDown" class="notice bad" hidden style="display:flex;align-items:center;gap:14px;margin:0 0 18px">
+    <span class="grow" id="svcDownMsg"></span>
+    <button class="btn sm" id="btnSvcStart">启动服务</button>
+  </div>
   <!-- ============================== 概览 ============================== -->
   <section id="tab-home">
     <div id="bridgeWarn" class="notice bad" hidden>连不上管理桥接（127.0.0.1:5245）。在电脑上通过 SSH 隧道访问时，需要同时转发 5244 和 5245 两个端口。</div>
@@ -521,15 +525,47 @@ if (!window.TeslaAppStoreBridge) (function () {
     try {
       state.status = await helper('status');
       $('bridgeWarn').hidden = true;
+      updateSvcDown();
       render();
     } catch (e) {
+      // the bridge itself is unreachable: cannot auto-start from here
       if (!bridge) $('bridgeWarn').hidden = false;
+      showSvcDown('连不上后台服务（桥接也没有响应）。若刚打开应用请稍候重试；长时间这样请重新运行安装命令。', '重试');
       $('stateText').textContent = '无法读取状态';
       $('stateSub').textContent = e.message;
       $('orb').className = 'orb bad';
     }
     polling = false;
   }
+  function showSvcDown(msg, btn) {
+    $('svcDownMsg').textContent = msg;
+    $('btnSvcStart').textContent = btn || '启动服务';
+    $('svcDown').hidden = false;
+  }
+  // The companion service is sometimes not brought up by the car while the UI
+  // (a static page) still loads. Detect that here and start it via the bridge;
+  // respect an explicit stop (enabled=false) and do not fight the user.
+  function updateSvcDown() {
+    var s = state.status;
+    if (!s) return;
+    if (s.running) { $('svcDown').hidden = true; state.ensuredAt = 0; return; }
+    if (s.enabled === false) { showSvcDown('后台服务已停止。点右侧启动，或到“概览”页操作。', '启动服务'); return; }
+    // should be running but is not: auto-start (throttled), and offer a button
+    showSvcDown('后台服务未运行，正在自动启动…（也可点右侧手动启动）', '立即启动');
+    var now = Date.now();
+    if (!state.ensuredAt || now - state.ensuredAt > 8000) {
+      state.ensuredAt = now;
+      helper('ensure').then(function () { setTimeout(poll, 1500); }).catch(function () {});
+    }
+  }
+  $('btnSvcStart').onclick = async function () {
+    this.disabled = true;
+    try { await helper(state.status && state.status.enabled === false ? 'start' : 'ensure'); }
+    catch (e) { toast(e.message); }
+    this.disabled = false;
+    state.ensuredAt = Date.now();
+    setTimeout(poll, 1200);
+  };
   function markBusy(ms) {
     state.busyUntil = Date.now() + ms;
     render();

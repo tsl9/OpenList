@@ -31,6 +31,7 @@ var (
 	bridgeHelper  string
 	bridgeTheme   string
 	bridgeTimeout int
+	bridgeWatch   int
 )
 
 var teslaBridgeCmd = &cobra.Command{
@@ -50,6 +51,19 @@ var teslaBridgeCmd = &cobra.Command{
 		})
 		srv := &http.Server{Handler: withCORS(mux)}
 		tesla.AttachNetns(srv, bridgePort)
+		if bridgeWatch > 0 {
+			// Keep the companion service alive independently of it: this process
+			// is detached (setsid), so it survives the service being killed and
+			// brings it back. helper ensure is a no-op when the user stopped it.
+			go func() {
+				for {
+					time.Sleep(time.Duration(bridgeWatch) * time.Second)
+					c := exec.Command("/bin/bash", bridgeHelper, "ensure")
+					c.Stdin = nil
+					_ = c.Run()
+				}
+			}()
+		}
 		addr := fmt.Sprintf("127.0.0.1:%d", bridgePort)
 		fmt.Printf("tesla-bridge listening on %s (helper=%s)\n", addr, bridgeHelper)
 		srv.Addr = addr
@@ -66,6 +80,7 @@ func init() {
 	teslaBridgeCmd.Flags().StringVar(&bridgeHelper, "helper", "", "path to backend/helper.sh")
 	teslaBridgeCmd.Flags().StringVar(&bridgeTheme, "theme", "auto", "fallback UI theme when the car bus is unavailable: auto|day|night")
 	teslaBridgeCmd.Flags().IntVar(&bridgeTimeout, "timeout", 12, "helper command timeout in seconds")
+	teslaBridgeCmd.Flags().IntVar(&bridgeWatch, "watch", 0, "if >0, every N seconds run `helper ensure` to keep the service up (0 disables)")
 }
 
 type bridgeExecReq struct {

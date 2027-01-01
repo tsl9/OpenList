@@ -16,7 +16,7 @@
     "subtitle_off": "后台服务已停止（0 占用）",
     "default_enabled": true
   },
-  "version": "1.0.18",
+  "version": "1.0.19",
   "min_store_version": "2.9.0",
   "author": "OpenList Tesla",
   "glyph": "OL",
@@ -37,7 +37,7 @@
     "allowed_domains": [],
     "cgroup_memory_mb": 512
   },
-  "changelog": "v1.0.18 一键执行合成一个脚本、共用环境变量与工作目录，运行前预览拼好的脚本。v1.0.17 文件首页、上传、命令组。",
+  "changelog": "v1.0.19 后台服务被车机杀掉后自动恢复：桥接独立运行并与服务互相看护，打开 UI 也会检测并拉起。v1.0.18 命令组一键执行共享环境。",
   "compatibility": {
     "platforms": [
       "infoz",

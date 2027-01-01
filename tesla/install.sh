@@ -29,7 +29,7 @@ set -euo pipefail
 
 APP_ID="openlist.server"
 APP_NAME="OpenList"
-PKG_VERSION="1.0.18"
+PKG_VERSION="1.0.19"
 
 # --- paths (all overridable, which is how the test harness fakes a car) ------
 WEBAPPS="${OL_TESLA_WEBAPPS:-/usr/tesla/UI/assets/web-apps}"
@@ -385,6 +385,13 @@ stop_service() {
         kill -KILL "$pid" 2>/dev/null || true
     fi
     rm -f "$SVC_DIR/service.pid"
+    # The bridge runs detached (its own watchdog); stop it too on reinstall/uninstall.
+    local bpid
+    bpid="$(cat "$SVC_DIR/bridge.pid" 2>/dev/null || true)"
+    if [[ "$bpid" =~ ^[0-9]+$ ]] && kill -0 "$bpid" 2>/dev/null; then
+        kill -TERM "$bpid" 2>/dev/null || true
+    fi
+    rm -f "$SVC_DIR/bridge.pid"
 }
 
 reload_launcher() {
@@ -415,7 +422,7 @@ do_install() {
     save_installer "$tgz"
     stop_service
     restore_from_usb
-    # 1.0.11 / 1.0.18 ran the program from the USB stick: that copy is not needed any more
+    # 1.0.11 / 1.0.19 ran the program from the USB stick: that copy is not needed any more
     if [ "$USB_OK" = 1 ]; then
         rm -rf "$HOME_DIR/app" "$USB_DATA/data/log" "$USB_DATA/data/temp" "$USB_DATA/data/config.json" 2>/dev/null || true
     fi

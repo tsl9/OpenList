@@ -162,14 +162,70 @@ cmd_status() {
     printf '"data_dir":%s,"ts":%d}\n' "$(json_str "$OL_DATA")" "$(date +%s)"
 }
 
+# Launches the companion service (service/run) directly, detached, when no live
+# supervisor is present. Idempotent. This is the standalone path (no PlaidBox):
+# the bridge's watchdog and the manager UI both call it to bring the service
+# back after the car has killed it.
+plaidbox_present() {
+    [ -S /run/appstore/bin/appstore-daemon ] || pgrep -x appstore-daemon >/dev/null 2>&1
+}
+
+# Launch the supervisor, serialized by a file lock so that the bridge watchdog
+# and the UI calling at the same time cannot spawn two supervisors (which would
+# fight over the port). Idempotent.
+spawn_service() {
+    local run="$APP_DIR/service/run"
+    [ -f "$run" ] || return 1
+    mkdir -p "$SVC_DIR" "$DATA_DIR" 2>/dev/null || true
+    (
+        if command -v flock >/dev/null 2>&1; then
+            exec 200>"$SVC_DIR/spawn.lock"
+            flock 200 || exit 1
+        fi
+        [ -n "$(supervisor_pid)" ] && exit 0
+        export OPENLIST_TESLA_APP_DIR="$APP_DIR"
+        export OPENLIST_TESLA_DATA_DIR="$DATA_DIR"
+        export OPENLIST_TESLA_SVC_DIR="$SVC_DIR"
+        export OPENLIST_TESLA_LOG="$SVC_LOG"
+        [ -n "${OPENLIST_TESLA_BRIDGE_PORT:-}" ] && export OPENLIST_TESLA_BRIDGE_PORT
+        [ -n "${OPENLIST_TESLA_USB_HOME:-}" ] && export OPENLIST_TESLA_USB_HOME
+        setsid /bin/bash "$run" </dev/null >>"$SVC_LOG" 2>&1 &
+        echo "$!" > "$SVC_DIR/service.pid"
+    )
+    return 0
+}
+
+# Ensure the service is running, honoring the user's ON/OFF choice. Used by the
+# watchdog and the UI; a no-op when the user has stopped the service.
+cmd_ensure() {
+    load_settings
+    local started=false
+    if [ "$ENABLED" = "1" ]; then
+        if [ -n "$(supervisor_pid)" ]; then
+            [ -n "$(openlist_pid)" ] || send_cmd restart
+        elif plaidbox_present && [ -f "$CTL" ]; then
+            plaidbox_switch on
+            started=true
+        else
+            spawn_service && started=true
+        fi
+    fi
+    write_switch_json
+    printf '{"ok":true,"enabled":%s,"running":%s,"started":%s}\n' \
+        "$([ "$ENABLED" = 1 ] && echo true || echo false)" \
+        "$([ -n "$(openlist_pid)" ] && echo true || echo false)" "$started"
+}
+
 cmd_start() {
     load_settings
     ENABLED=1
     save_settings
     if [ -n "$(supervisor_pid)" ]; then
         [ -n "$(openlist_pid)" ] || send_cmd restart
+    elif plaidbox_present && [ -f "$CTL" ]; then
+        plaidbox_switch on
     else
-        plaidbox_switch on || fail "找不到 PlaidBox 控制器，无法启动后台服务"
+        spawn_service || fail "无法启动后台服务（缺少 service/run）"
     fi
     write_switch_json
     printf '{"ok":true,"message":"正在启动后台服务"}\n'
@@ -353,6 +409,13 @@ cmd_switch() {
 
 cmd_cleanup() {
     rm -f "$SW_JSON" "$RUN_DIR/statusbar/${APP_ID}.json"
+    # on uninstall also stop the detached bridge watchdog
+    if [ "${1:-}" = "uninstall" ]; then
+        local bpid
+        bpid="$(cat "$SVC_DIR/bridge.pid" 2>/dev/null || true)"
+        [[ "$bpid" =~ ^[0-9]+$ ]] && kill -TERM "$bpid" 2>/dev/null || true
+        rm -f "$SVC_DIR/bridge.pid"
+    fi
 }
 
 # PlaidBox hands UI calls over as one string: split it into words ourselves.
@@ -379,6 +442,7 @@ case "$ACT" in
     cmd-fetch)       cmd_cmd_fetch ;;
     cmds-get)        cmd_cmds_get ;;
     cmds-save)       cmd_cmds_save "${ARGS[1]:-}" ;;
+    ensure)          cmd_ensure ;;
     shell-run)       cmd_shell_run "${ARGS[1]:-}" ;;
     switch-status)   cmd_switch status ;;
     switch-on)       cmd_switch on ;;
