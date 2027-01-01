@@ -156,11 +156,11 @@ curl -fsSL https://raw.githubusercontent.com/tsl9/OpenList/main/tesla/install.sh
 ### SSH 侧载（开发迭代）
 
 ```bash
-scp -O tesla/out/openlist.server-1.0.17.tpkg.tar.gz tesla/install.sh root@<车机IP>:/tmp/
+scp -O tesla/out/openlist.server-1.0.18.tpkg.tar.gz tesla/install.sh root@<车机IP>:/tmp/
 ```
 
 ```bash
-ssh root@<车机IP> 'bash /tmp/install.sh --pkg /tmp/openlist.server-1.0.17.tpkg.tar.gz'
+ssh root@<车机IP> 'bash /tmp/install.sh --pkg /tmp/openlist.server-1.0.18.tpkg.tar.gz'
 ```
 
 排错日志：`/var/log/openlist-tesla.log`（管理面板“日志”页同样内容）。
@@ -174,8 +174,9 @@ ssh root@<车机IP> 'bash /tmp/install.sh --pkg /tmp/openlist.server-1.0.17.tpkg
   顶层直接是命令数组也可以；`command`/`description` 等别名都接受。
 - **新建组 / 重命名 / 删除组**：手动建空组、改组名、删整组。
 - **组内命令**：逐条添加、编辑（别名 / 描述 / 时间 / 命令）、删除。
-- **执行**：每条命令点“执行”会先弹出完整命令确认再运行；每组有“一键执行”，确认后依次运行组内所有命令。
-  各条下方分别显示输出和退出码。**不会自动或定时执行**；单条最长 120 秒。
+- **逐条执行**：点某条的“执行”，先弹出该命令确认再运行，单独显示输出和退出码。各条相互独立，不共享环境。
+- **一键执行**：点组顶部“一键执行”，整组命令会**合成一个脚本、在同一个 shell 里依次运行**——也就是共用环境变量、工作目录，前一条 `export` 或 `cd` 对后面都生效。运行前先预览拼好的脚本，确认后才执行，组下方显示合并输出。
+- **不会自动或定时执行**；每次运行最长 120 秒。
 
 > 命令以 root 执行。从地址导入时只填你自己、且用 HTTPS 的地址；HTTP 或不可信地址可能被中间人替换命令。执行前务必看清内容。
 

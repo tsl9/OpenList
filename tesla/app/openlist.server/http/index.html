@@ -326,6 +326,7 @@
 <div id="mask"><div class="dialog">
   <h2 id="dlgTitle"></h2>
   <p id="dlgText"></p>
+  <pre id="dlgPre" class="code mono sel" hidden style="max-height:46vh;overflow:auto;white-space:pre-wrap;word-break:break-all;margin:0 0 20px"></pre>
   <input type="text" id="dlgInput" class="mono" hidden autocomplete="off" autocapitalize="off" spellcheck="false">
   <div class="row" style="justify-content: flex-end">
     <button class="btn" id="dlgCancel">取消</button>
@@ -379,6 +380,9 @@ if (!window.TeslaAppStoreBridge) (function () {
     return new Promise(function (resolve) {
       $('dlgTitle').textContent = opts.title || '';
       $('dlgText').textContent = opts.text || '';
+      var pre = $('dlgPre');
+      pre.hidden = !opts.pre;
+      pre.textContent = opts.pre || '';
       var input = $('dlgInput');
       input.hidden = !opts.input;
       input.value = '';
@@ -1151,7 +1155,8 @@ if (!window.TeslaAppStoreBridge) (function () {
         '<button class="btn sm primary" data-act="runall" data-g="' + gi + '">一键执行</button>' +
         '<button class="btn sm" data-act="add" data-g="' + gi + '">添加</button>' +
         '<button class="btn sm" data-act="rename" data-g="' + gi + '">重命名</button>' +
-        '<button class="btn sm danger" data-act="delgroup" data-g="' + gi + '">删除组</button></div>' + rows + '</div>';
+        '<button class="btn sm danger" data-act="delgroup" data-g="' + gi + '">删除组</button></div>' + rows +
+        '<pre class="code mono" id="cmdGroupOut' + gi + '" hidden style="margin:14px 0 0;max-height:260px;overflow:auto">' + '</pre></div>';
     }).join('');
   }
   // editor sheet for one command
@@ -1203,14 +1208,16 @@ if (!window.TeslaAppStoreBridge) (function () {
     }
     if (act === 'runall') {
       if (!g.cmds || !g.cmds.length) { toast('这个组是空的'); return; }
-      if (!await dialog({ title: '一键执行 ' + g.name + '？', text: '将依次以 root 运行这个组里的 ' + g.cmds.length + ' 条命令。', ok: '全部执行' })) return;
-      b.disabled = true;
-      var rows = $('cmdList').querySelectorAll('.item[data-g="' + gi + '"]');
-      for (var i = 0; i < g.cmds.length; i++) {
-        var out = rows[i] && rows[i].querySelector('.cmdout');
-        if (out) { out.scrollIntoView({ block: 'nearest' }); await runOne(g.cmds[i].cmd, out); }
-      }
-      b.disabled = false; toast('整组执行完毕'); return;
+      // The whole group runs as one script, so commands share the same shell:
+      // environment variables, the working directory and anything one exports
+      // are visible to the ones after it.
+      var script = g.cmds.map(function (c) {
+        return '# ' + (c.name || '命令') + '\n' + c.cmd;
+      }).join('\n\n');
+      if (!await dialog({ title: '一键执行 ' + g.name + '？', text: '这 ' + g.cmds.length + ' 条命令会合成一个脚本，在同一个 shell 里依次以 root 运行（共用环境变量和工作目录）。预览：', pre: script, ok: '全部执行' })) return;
+      var out = $('cmdGroupOut' + gi);
+      if (out) { out.hidden = false; out.scrollIntoView({ block: 'nearest' }); b.disabled = true; await runOne(script, out); b.disabled = false; }
+      return;
     }
     var c = (g.cmds || [])[ci]; if (!c) return;
     if (act === 'edit') { editCmd(c, async function (nc) { g.cmds[ci] = nc; await saveCmds(); renderCmds(); toast('已保存'); }); return; }
