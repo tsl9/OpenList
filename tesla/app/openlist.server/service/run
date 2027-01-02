@@ -33,6 +33,20 @@ USB_DATA="$USB_HOME/data"
 mkdir -p "$SVC_DIR" "$DATA_DIR" "$OL_DATA"
 chmod 700 "$DATA_DIR" 2>/dev/null || true
 
+# Singleton: only one supervisor may run at a time. runit (if wired), the
+# installer and the bridge watchdog may all try to start us; whoever gets this
+# lock runs, the others exit quietly. The lock is held for our whole lifetime.
+if command -v flock >/dev/null 2>&1; then
+    exec 9>"$SVC_DIR/supervisor.lock"
+    if ! flock -n 9; then
+        # another supervisor is live; back off so runit does not busy-loop
+        sleep 3
+        exit 0
+    fi
+fi
+# record the live supervisor, whoever started us (installer, bridge or runit)
+echo "$$" > "$SVC_DIR/service.pid"
+
 log() { echo "[$APP_ID] $(date '+%F %T') $*"; }
 
 PORT=5244

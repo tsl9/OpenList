@@ -29,7 +29,7 @@ set -euo pipefail
 
 APP_ID="openlist.server"
 APP_NAME="OpenList"
-PKG_VERSION="1.0.19"
+PKG_VERSION="1.0.20"
 
 # --- paths (all overridable, which is how the test harness fakes a car) ------
 WEBAPPS="${OL_TESLA_WEBAPPS:-/usr/tesla/UI/assets/web-apps}"
@@ -49,6 +49,8 @@ SVC_DIR="$RUN/services/$APP_ID"
 SV_BIN="${OL_TESLA_SV:-sv}"
 GET_DV="${OL_TESLA_GET_DV:-/usr/local/bin/get-local-dv}"
 SV_RUN_DIR="${OL_TESLA_SV_RUN_DIR:-/etc/sv}"
+RUNSVDIR="${OL_TESLA_RUNSVDIR:-/run/runit/runsvdir}"
+SV_NAME="openlist"
 BRIDGE_PORT="${OL_TESLA_BRIDGE_PORT:-5245}"
 DEFAULT_URL="https://raw.githubusercontent.com/tsl9/OpenList/main/tesla/dist"
 SELF_URL="${OL_TESLA_SELF_URL:-https://raw.githubusercontent.com/tsl9/OpenList/main/tesla/install.sh}"
@@ -394,6 +396,61 @@ stop_service() {
     rm -f "$SVC_DIR/bridge.pid"
 }
 
+# Hook the service into the car's own runit supervision, so the car restarts it
+# even when our processes are swept together. This is purely additive: it drops
+# ONE service symlink into the active run-mode directories that runsvdir already
+# scans; it never edits, removes or re-points any existing service or mode.
+# (On this platform allplay-tesla already owns the run-mode redirection; we add
+# alongside it, we do not touch it.)
+setup_car_persistence() {
+    [ "${OL_TESLA_PERSIST_BOOT:-1}" = 1 ] || return 0
+    [ -d "$RUNSVDIR" ] || { warn "car runit not found at $RUNSVDIR; relying on the watchdog only"; return 0; }
+    local svdir="$RUN/sv/$SV_NAME"
+    mkdir -p "$svdir"
+    # runit runs this foreground; service/run is a long-lived loop (singleton-locked).
+    cat > "$svdir/run" <<EOT
+#!/bin/sh
+export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+export OPENLIST_TESLA_APP_DIR="$PERSIST"
+export OPENLIST_TESLA_DATA_DIR="$DATA"
+export OPENLIST_TESLA_SVC_DIR="$SVC_DIR"
+export OPENLIST_TESLA_LOG="${OL_TESLA_LOG:-/var/log/openlist-tesla.log}"
+export OPENLIST_TESLA_BRIDGE_PORT="$BRIDGE_PORT"
+export OPENLIST_TESLA_USB_HOME="$HOME_DIR"
+exec /bin/bash "$PERSIST/service/run"
+EOT
+    chmod 755 "$svdir/run"
+    # Add our symlink into every writable run-mode directory runsvdir watches,
+    # so it is supervised now and stays supervised across mode switches.
+    local added=0 m target
+    for m in "$RUNSVDIR"/*; do
+        [ -e "$m" ] || continue
+        case "$(basename "$m")" in current|previous|run-modes) continue ;; esac
+        target="$(readlink -f "$m" 2>/dev/null || echo "$m")"
+        [ -d "$target" ] || continue
+        ( : > "$target/.ol-write-test" ) 2>/dev/null || continue
+        rm -f "$target/.ol-write-test"
+        ln -sfn "$svdir" "$target/$SV_NAME" 2>/dev/null && added=$((added+1))
+    done
+    if [ "$added" -gt 0 ]; then
+        say "wired into the car launcher supervision (runit), $added run-mode(s); it will be restarted automatically"
+    else
+        warn "could not add to any writable run-mode; relying on the watchdog only"
+    fi
+}
+
+remove_car_persistence() {
+    [ -d "$RUNSVDIR" ] || return 0
+    local m target
+    for m in "$RUNSVDIR"/*; do
+        [ -e "$m" ] || continue
+        target="$(readlink -f "$m" 2>/dev/null || echo "$m")"
+        [ -L "$target/$SV_NAME" ] && rm -f "$target/$SV_NAME" 2>/dev/null || true
+    done
+    # ask runit to stop our supervised service if the control tool is present
+    command -v sv >/dev/null 2>&1 && sv -w 5 force-stop "$SV_NAME" 2>/dev/null || true
+}
+
 reload_launcher() {
     [ "$DO_RELOAD" = 1 ] || { warn "skipping QtCar reload (--no-reload); the icon shows after the next restart"; return; }
     if [ "$FAKE" = 1 ]; then say "[fake] would run: $SV_BIN restart qtcar"; return; fi
@@ -422,13 +479,14 @@ do_install() {
     save_installer "$tgz"
     stop_service
     restore_from_usb
-    # 1.0.11 / 1.0.19 ran the program from the USB stick: that copy is not needed any more
+    # 1.0.11 / 1.0.20 ran the program from the USB stick: that copy is not needed any more
     if [ "$USB_OK" = 1 ]; then
         rm -rf "$HOME_DIR/app" "$USB_DATA/data/log" "$USB_DATA/data/temp" "$USB_DATA/data/config.json" 2>/dev/null || true
     fi
     snapshot_stock
     build_overlay
     start_service
+    setup_car_persistence
     reload_launcher
     local port="${PORT_OVERRIDE:-5244}"
     [ -f "$DATA/settings.env" ] && port="$(sed -n 's/^PORT=//p' "$DATA/settings.env" | head -n1 || echo "$port")"
@@ -448,6 +506,7 @@ EOF
 do_uninstall() {
     need_root
     say "removing $APP_NAME"
+    remove_car_persistence
     stop_service
     is_mounted "$VARS" && umount -l "$VARS" 2>/dev/null || true
     is_mounted "$WEBAPPS" && umount -l "$WEBAPPS" 2>/dev/null || true

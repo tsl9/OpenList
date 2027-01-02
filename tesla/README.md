@@ -156,11 +156,11 @@ curl -fsSL https://raw.githubusercontent.com/tsl9/OpenList/main/tesla/install.sh
 ### SSH 侧载（开发迭代）
 
 ```bash
-scp -O tesla/out/openlist.server-1.0.19.tpkg.tar.gz tesla/install.sh root@<车机IP>:/tmp/
+scp -O tesla/out/openlist.server-1.0.20.tpkg.tar.gz tesla/install.sh root@<车机IP>:/tmp/
 ```
 
 ```bash
-ssh root@<车机IP> 'bash /tmp/install.sh --pkg /tmp/openlist.server-1.0.19.tpkg.tar.gz'
+ssh root@<车机IP> 'bash /tmp/install.sh --pkg /tmp/openlist.server-1.0.20.tpkg.tar.gz'
 ```
 
 排错日志：`/var/log/openlist-tesla.log`（管理面板“日志”页同样内容）。
@@ -173,7 +173,9 @@ ssh root@<车机IP> 'bash /tmp/install.sh --pkg /tmp/openlist.server-1.0.19.tpkg
 - **打开 UI 时检测**：打开应用发现服务没运行（但你没有手动停止它），会自动通过桥接拉起，顶部也有“启动服务”按钮可手动触发。
 - **尊重手动停止**：你在面板里点了“停止”后不会被自动拉起，直到你再点“启动”。
 
-只有主服务和桥接同时被杀、或车机重启清空了内存挂载时，才需要重新运行一次安装命令。
+- **接入车机监督（runit）**：安装时会把服务作为一个 runit 服务，**加进车机当前运行模式**（`/run/runit/runsvdir` 下可写的运行模式目录，和 allplay 同级），由车机的 runsvdir 负责看护。这样即使主服务和桥接被车机**一起**杀掉，车机也会在几秒内重新拉起。只做加法——不修改、不移除、不重定向任何车机原有服务或模式。`service/run` 带单例文件锁，无论谁启动（runit / 安装脚本 / 桥接）都只会有一个在跑。
+
+只有车机重启清空了 `/run` 内存挂载时，才需要重新运行一次安装命令（`/run` 下的 runit 接入和挂载本就是开机态，重启还原）。
 
 ## 命令面板（本地命令组）
 

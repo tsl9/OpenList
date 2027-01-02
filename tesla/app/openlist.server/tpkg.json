@@ -16,7 +16,7 @@
     "subtitle_off": "后台服务已停止（0 占用）",
     "default_enabled": true
   },
-  "version": "1.0.19",
+  "version": "1.0.20",
   "min_store_version": "2.9.0",
   "author": "OpenList Tesla",
   "glyph": "OL",
@@ -37,7 +37,7 @@
     "allowed_domains": [],
     "cgroup_memory_mb": 512
   },
-  "changelog": "v1.0.19 后台服务被车机杀掉后自动恢复：桥接独立运行并与服务互相看护，打开 UI 也会检测并拉起。v1.0.18 命令组一键执行共享环境。",
+  "changelog": "v1.0.20 接入车机自带的 runit 监督：即使后台服务与桥接被车机一起杀掉，车机也会在几秒内自动拉起（纯加法，不改动 allplay 等现有服务）；service/run 加单例锁避免重复启动。v1.0.19 服务互相看护 + UI 检测拉起。",
   "compatibility": {
     "platforms": [
       "infoz",
